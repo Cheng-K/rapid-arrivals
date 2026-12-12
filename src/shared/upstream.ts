@@ -4,3 +4,7 @@ const BASE = "https://api.data.gov.my";
 export function realtimeUrl(category: string): string {
   return `${BASE}/gtfs-realtime/vehicle-position/prasarana/?category=${encodeURIComponent(category)}`;
 }
+
+export function staticUrl(category: string): string {
+  return `${BASE}/gtfs-static/prasarana/?category=${encodeURIComponent(category)}`;
+}

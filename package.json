@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "capture": "node scripts/capture-fixtures.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

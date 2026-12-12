@@ -1,0 +1,64 @@
+{
+  "realtime:rapid-bus-kl:midday": {
+    "url": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana/?category=rapid-bus-kl",
+    "finalUrl": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana/?category=rapid-bus-kl",
+    "status": 200,
+    "redirected": false,
+    "contentType": "application/octet-stream",
+    "contentDisposition": "attachment; filename=vehicle-position-prasarana.proto",
+    "allowOrigin": null,
+    "cfRay": "a689d9262852ad69-SIN",
+    "date": "Sat, 12 Dec 2026 04:05:01 GMT",
+    "bytes": 7367,
+    "sha256": "2bdaf362fac21563e09013f8579778fc08bf1bd437afb4119f4fdfa161e3b026",
+    "fetchedAt": "2026-12-12T04:05:01.805Z"
+  },
+  "static:rapid-bus-kl": {
+    "url": "https://api.data.gov.my/gtfs-static/prasarana/?category=rapid-bus-kl",
+    "finalUrl": "https://openapi-malaysia-transport.s3.ap-southeast-1.amazonaws.com/prasarana/gtfs_rapid_bus_kl.zip",
+    "status": 200,
+    "redirected": true,
+    "contentType": "binary/octet-stream",
+    "contentDisposition": null,
+    "allowOrigin": null,
+    "cfRay": null,
+    "date": "Sat, 12 Dec 2026 04:04:52 GMT",
+    "bytes": 1703224,
+    "sha256": "1740256e5d72af1956f524d2635229e357abdad142a246759df653a8efd39eef",
+    "fetchedAt": "2026-12-12T04:04:52.542Z"
+  },
+  "realtime:rapid-bus-mrtfeeder:midday": {
+    "url": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana/?category=rapid-bus-mrtfeeder",
+    "finalUrl": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana/?category=rapid-bus-mrtfeeder",
+    "status": 200,
+    "redirected": false,
+    "contentType": "application/octet-stream",
+    "contentDisposition": "attachment; filename=vehicle-position-prasarana.proto",
+    "allowOrigin": null,
+    "cfRay": "a689d8f48a184c1a-SIN",
+    "date": "Sat, 12 Dec 2026 04:04:53 GMT",
+    "bytes": 8470,
+    "sha256": "4cb98506c8a533bb97b57f3d0991eddd78e25c1f8624e1be555079b31beb6d93",
+    "fetchedAt": "2026-12-12T04:04:53.331Z"
+  },
+  "static:rapid-bus-mrtfeeder": {
+    "url": "https://api.data.gov.my/gtfs-static/prasarana/?category=rapid-bus-mrtfeeder",
+    "finalUrl": "https://openapi-malaysia-transport.s3.ap-southeast-1.amazonaws.com/prasarana/gtfs_rapid_bus_mrtfeeder.zip",
+    "status": 200,
+    "redirected": true,
+    "contentType": "binary/octet-stream",
+    "contentDisposition": null,
+    "allowOrigin": null,
+    "cfRay": null,
+    "date": "Sat, 12 Dec 2026 04:04:53 GMT",
+    "bytes": 2024851,
+    "sha256": "472c96b69762bbd9aa4d36dc02e9f80007209e03394562f4da9711f75c3122ce",
+    "fetchedAt": "2026-12-12T04:04:53.964Z"
+  },
+  "probe:rapid-bus-kl": {
+    "url": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl",
+    "status": 301,
+    "location": "/gtfs-realtime/vehicle-position/prasarana/?category=rapid-bus-kl",
+    "fetchedAt": "2026-12-12T04:05:04.748Z"
+  }
+}
