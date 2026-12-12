@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "capture": "node scripts/capture-fixtures.ts"
+    "capture": "node scripts/capture-fixtures.ts",
+    "merge": "node scripts/merge-static.ts"
   },
   "dependencies": {
     "csv-parse": "7.0.3",

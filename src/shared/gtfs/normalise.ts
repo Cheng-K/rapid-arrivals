@@ -9,7 +9,7 @@ export interface FeedTables {
 }
 
 /** GTFS reference column order, so both feeds emerge with one shape. */
-const COLUMNS: Record<string, string[]> = {
+export const GTFS_COLUMNS: Record<string, string[]> = {
   "agency.txt": [
     "agency_id",
     "agency_name",
@@ -132,7 +132,7 @@ export function normaliseFeed(feed: FeedTables): Tables {
     "frequencies.txt": feed.tables["frequencies.txt"] ?? [],
   };
 
-  for (const [file, columns] of Object.entries(COLUMNS)) {
+  for (const [file, columns] of Object.entries(GTFS_COLUMNS)) {
     normalised[file] = (normalised[file] ?? []).map((row) =>
       Object.fromEntries(columns.map((column) => [column, row[column] ?? ""])),
     );
@@ -150,7 +150,7 @@ export function mergeFeeds(feeds: FeedTables[]): Tables {
   assertNoIdOverlap(normalised);
 
   return Object.fromEntries(
-    Object.keys(COLUMNS).map((file) => [
+    Object.keys(GTFS_COLUMNS).map((file) => [
       file,
       normalised.flatMap((feed) => feed.tables[file] ?? []),
     ]),
