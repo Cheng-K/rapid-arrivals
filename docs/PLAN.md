@@ -88,6 +88,27 @@ the raw material for TDD exists and is checked in.
 
 ## Phase 1 — GTFS merge and normalise
 
+**Status 2026-12-12: complete except the import step inside the merge script.**
+Implemented and tested against the real fixtures: header-driven parsing, every §5
+normalisation row (including the kl `stop_times.shape_dist_traveled` projection),
+the zero-overlap assertion, staged write plus atomic rename (`npm run merge`;
+`--download` fetches both archives from upstream), GTFS times, MYT service-day
+resolution with an explicit `no-service` state, and the read-only API
+(`/api/health`, `/api/meta`, `/api/stops`, `/api/stops/:id`).
+
+Verified by observation: the merged archive imports as TransitClock revision 1
+(6,230 stops, 230 routes, 8,407 trips — three `rapid-bus-kl` trips have no
+`stop_times` upstream and are dropped by the importer), and both feeds resolve
+under the one agency (`T117` by short name, `T801`/`T805` by location at an
+mrtfeeder stop). A stop with no current prediction returns an empty result
+rather than an error, after the local patch
+`.deploy/patches/0001-empty-stop-predictions.patch`.
+
+Remaining: `scripts/merge-static.ts` does not invoke `GtfsFileProcessor`, so
+promotion is still manual; and the API's in-memory index is built at boot, so a
+re-import needs a restart. Row counts in this section are a 2026-12-12 capture;
+upstream drifts.
+
 **Tasks**
 
 - `scripts/merge-static.ts`: download both zips → verify → unzip in memory →
@@ -134,9 +155,10 @@ the raw material for TDD exists and is checked in.
 
 - The merged archive imports into TransitClock without warnings, and both feeds'
   routes and stops are queryable under the single merged agency.
-- Merged row counts equal the sum of the inputs: 6,228 stops, 230 routes, 8,410
-  trips, 264,784 stop_times — matching the per-feed counts recorded in
-  `docs/ARCHITECTURE.md` §1.
+- Merged row counts equal the sum of the inputs (2026-12-12 capture: 6,230 stops,
+  230 routes, 8,410 trips, 264,832 stop_times). `docs/ARCHITECTURE.md` §1 holds a
+  2026-12-08 snapshot that has since drifted, so assert the sum, not these
+  literals.
 - `/api/stops?q=setia jaya` returns the BRT Setia Jaya stop; `?q=PJ785` returns
   the mrtfeeder stop by its `stop_code`.
 - Merging both archives completes well inside the 4 req/min static budget.
