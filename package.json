@@ -13,11 +13,14 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "capture": "node scripts/capture-fixtures.ts",
-    "merge": "node scripts/merge-static.ts"
+    "merge": "node scripts/merge-static.ts",
+    "dev": "node --watch src/server/index.ts"
   },
   "dependencies": {
+    "@hono/node-server": "2.1.11",
     "csv-parse": "7.0.3",
-    "fflate": "0.8.4"
+    "fflate": "0.8.4",
+    "hono": "5.0.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

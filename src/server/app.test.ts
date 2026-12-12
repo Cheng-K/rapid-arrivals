@@ -1,0 +1,137 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, test } from "vitest";
+import { parseTable } from "../shared/gtfs/csv";
+import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
+import { readZipEntries } from "../shared/gtfs/zip";
+import { createApp } from "./app";
+import { buildIndex, type GtfsIndex } from "./gtfs-index";
+
+const FIXTURES = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "test",
+  "fixtures",
+  "static",
+);
+
+function load(zip: string, agencyId: string): FeedTables {
+  const entries = readZipEntries(readFileSync(join(FIXTURES, zip)));
+  const tables = Object.fromEntries(
+    Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
+  );
+
+  return { name: zip, agencyId, tables };
+}
+
+let index: GtfsIndex;
+let app: ReturnType<typeof createApp>;
+
+beforeAll(() => {
+  const merged = mergeFeeds([
+    load("rapid-bus-kl.zip", "rapidkl"),
+    load("rapid-bus-mrtfeeder.zip", "rapidkl-mrtfeeder"),
+  ]);
+
+  index = buildIndex(merged, "2026-12-12T04:00:00.000Z");
+  app = createApp(index);
+});
+
+const get = (path: string) => app.request(path);
+
+interface StopSummary {
+  id: string;
+  name: string;
+  code: string;
+  distanceM?: number;
+}
+
+async function json<T>(path: string): Promise<T> {
+  return (await get(path)).json() as Promise<T>;
+}
+
+describe("GET /api/health", () => {
+  test("reports ok", async () => {
+    const response = await get("/api/health");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("GET /api/meta", () => {
+  test("reports import time, row counts and attribution", async () => {
+    const body = await (await get("/api/meta")).json();
+
+    expect(body).toMatchObject({
+      importedAt: "2026-12-12T04:00:00.000Z",
+      counts: { stops: 6230, routes: 230, trips: 8410 },
+      attribution: "Data by data.gov.my, CC BY 4.0",
+    });
+  });
+});
+
+describe("GET /api/stops", () => {
+  test("search finds a stop by name", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?q=setia%20jaya",
+    );
+
+    expect(body.stops[0]).toMatchObject({
+      id: "1005840",
+      name: "STESEN BRT SETIA JAYA",
+    });
+  });
+
+  test("search finds an mrtfeeder stop by its stop_code", async () => {
+    const body = await json<{ stops: StopSummary[] }>("/api/stops?q=PJ785");
+
+    expect(body.stops[0]).toMatchObject({ id: "12000321", code: "PJ785" });
+  });
+
+  test("rejects a request with neither q nor coordinates", async () => {
+    expect((await get("/api/stops")).status).toBe(400);
+  });
+
+  test("nearest returns the stop itself at zero distance", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?lat=3.082856&lon=101.612238&limit=3",
+    );
+
+    expect(body.stops).toHaveLength(3);
+    expect(body.stops[0]).toMatchObject({ id: "1005840" });
+    expect(body.stops[0].distanceM).toBeLessThan(5);
+  });
+});
+
+describe("GET /api/stops/:id", () => {
+  test("returns the stop with the routes that serve it", async () => {
+    const body = await json<{
+      stop: { id: string; name: string };
+      routes: {
+        id: string;
+        shortName: string;
+        color: string;
+        textColor: string;
+      }[];
+    }>("/api/stops/1005840");
+
+    expect(body.stop).toMatchObject({
+      id: "1005840",
+      name: "STESEN BRT SETIA JAYA",
+    });
+    expect(body.routes).toEqual([
+      {
+        id: "B1000",
+        shortName: "SUNWAY LINE",
+        color: "21618C",
+        textColor: "FFFFFF",
+      },
+    ]);
+  });
+
+  test("404s for an unknown stop", async () => {
+    expect((await get("/api/stops/does-not-exist")).status).toBe(404);
+  });
+});
