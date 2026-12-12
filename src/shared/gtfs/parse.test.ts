@@ -44,4 +44,10 @@ describe("readZipEntries + parseTable", () => {
       "Hentian Banting ~ Mitsui Outlet , KLIA 2",
     );
   });
+
+  test("a truncated archive throws instead of yielding partial tables", () => {
+    const truncated = fixture("rapid-bus-kl.zip").subarray(0, 1000);
+
+    expect(() => readZipEntries(truncated)).toThrow();
+  });
 });

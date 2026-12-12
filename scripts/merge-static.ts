@@ -4,14 +4,21 @@ import { parseTable } from "../src/shared/gtfs/csv.ts";
 import { mergeFeeds, type FeedTables } from "../src/shared/gtfs/normalise.ts";
 import { publishZip } from "../src/shared/gtfs/publish.ts";
 import { readZipEntries } from "../src/shared/gtfs/zip.ts";
+import { staticUrl } from "../src/shared/upstream.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "test", "fixtures", "static");
 
 const FEEDS = [
-  { name: "rapid-bus-kl", agencyId: "rapidkl", zip: "rapid-bus-kl.zip" },
+  {
+    name: "rapid-bus-kl",
+    agencyId: "rapidkl",
+    category: "rapid-bus-kl",
+    zip: "rapid-bus-kl.zip",
+  },
   {
     name: "rapid-bus-mrtfeeder",
     agencyId: "rapidkl-mrtfeeder",
+    category: "rapid-bus-mrtfeeder",
     zip: "rapid-bus-mrtfeeder.zip",
   },
 ];
@@ -24,14 +31,32 @@ if (outIndex !== -1 && !args[outIndex + 1]) {
 const out = resolve(
   outIndex === -1 ? ".deploy/gtfs.zip" : (args[outIndex + 1] ?? ""),
 );
+const download = args.includes("--download");
 
 async function load(feed: (typeof FEEDS)[number]): Promise<FeedTables> {
-  const entries = readZipEntries(await readFile(join(FIXTURES, feed.zip)));
+  const bytes = download
+    ? await downloadZip(feed.category)
+    : await readFile(join(FIXTURES, feed.zip));
+  const entries = readZipEntries(bytes);
   const tables = Object.fromEntries(
     Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
   );
 
   return { name: feed.name, agencyId: feed.agencyId, tables };
+}
+
+async function downloadZip(category: string): Promise<Uint8Array> {
+  const response = await fetch(staticUrl(category));
+  if (!response.ok) {
+    throw new Error(`${category}: HTTP ${response.status}`);
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength === 0) {
+    throw new Error(`${category}: empty response body`);
+  }
+
+  return bytes;
 }
 
 try {
@@ -43,7 +68,9 @@ try {
   const counts = ["stops", "routes", "trips", "stop_times"]
     .map((file) => `${merged[`${file}.txt`].length} ${file}`)
     .join(", ");
-  console.log(`${out} — ${counts}`);
+  console.log(
+    `${out} — ${counts} (from ${download ? "upstream" : "fixtures"})`,
+  );
 } catch (error) {
   console.error(
     `merge failed, previous archive left in place: ${
