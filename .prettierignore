@@ -1,0 +1,3 @@
+# Prose is hand-wrapped deliberately; Prettier would reflow it.
+*.md
+package-lock.json
