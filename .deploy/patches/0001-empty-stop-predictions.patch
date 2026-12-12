@@ -1,0 +1,18 @@
+diff --git a/transitclock/src/main/java/org/transitclock/core/dataCache/PredictionDataCache.java b/transitclock/src/main/java/org/transitclock/core/dataCache/PredictionDataCache.java
+index b012d98..ef767b5 100644
+--- a/transitclock/src/main/java/org/transitclock/core/dataCache/PredictionDataCache.java
++++ b/transitclock/src/main/java/org/transitclock/core/dataCache/PredictionDataCache.java
+@@ -264,8 +264,11 @@ public class PredictionDataCache {
+ 		
+ 		// If no predictions should still return a IpcPredictionsForRouteStopDest
+ 		// object so that the client can get route, stop, and direction info to
+-		// display in the UI.
+-		if (clonedPredictions.size() == 0) {
++		// display in the UI. Only possible when a specific route was requested:
++		// routeShortName is null for "all routes at this stop", and the
++		// constructor rejects a null short name. Without this guard an empty stop
++		// (quiet hours, rail, no matched vehicle) throws instead of returning [].
++		if (clonedPredictions.size() == 0 && routeShortName != null) {
+ 			IpcPredictionsForRouteStopDest pred =
+ 					new IpcPredictionsForRouteStopDest(routeShortName,
+ 							directionId, stopIdOrCode, distanceToStop);
