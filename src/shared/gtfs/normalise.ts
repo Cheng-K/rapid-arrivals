@@ -98,6 +98,15 @@ export function normaliseFeed(feed: FeedTables): Tables {
   );
   const lastStopByTrip = lastStopPerTrip(stopTimes);
 
+  const trips = (feed.tables["trips.txt"] ?? []).map((row) => ({
+    ...row,
+    trip_headsign:
+      row.trip_headsign ||
+      stopNameById.get(lastStopByTrip.get(row.trip_id) ?? "") ||
+      "",
+  }));
+  const shapesWithDistance = withShapeDistance(shapes);
+
   const normalised: Tables = {
     "agency.txt": (feed.tables["agency.txt"] ?? []).map((row) => ({
       ...row,
@@ -110,15 +119,14 @@ export function normaliseFeed(feed: FeedTables): Tables {
       // mrtfeeder keeps its route name in route_long_name only.
       route_short_name: row.route_short_name || row.route_long_name,
     })),
-    "trips.txt": (feed.tables["trips.txt"] ?? []).map((row) => ({
-      ...row,
-      trip_headsign:
-        row.trip_headsign ||
-        stopNameById.get(lastStopByTrip.get(row.trip_id) ?? "") ||
-        "",
-    })),
-    "stop_times.txt": stopTimes,
-    "shapes.txt": withShapeDistance(shapes),
+    "trips.txt": trips,
+    "stop_times.txt": withStopTimeDistance(
+      stopTimes,
+      trips,
+      shapesWithDistance,
+      stops,
+    ),
+    "shapes.txt": shapesWithDistance,
     "calendar.txt": feed.tables["calendar.txt"] ?? [],
     "calendar_dates.txt": feed.tables["calendar_dates.txt"] ?? [],
     "frequencies.txt": feed.tables["frequencies.txt"] ?? [],
@@ -237,4 +245,139 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {
     Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
 
   return 2 * earthRadiusKm * Math.asin(Math.sqrt(a));
+}
+
+interface ShapePoint {
+  lat: number;
+  lon: number;
+  distKm: number;
+}
+
+/**
+ * A stop's distance along its trip's shape. The search window only moves
+ * forward, so a route that doubles back cannot snap a later stop to an earlier
+ * pass over the same road.
+ */
+function withStopTimeDistance(
+  stopTimes: GtfsRow[],
+  trips: GtfsRow[],
+  shapes: GtfsRow[],
+  stops: GtfsRow[],
+): GtfsRow[] {
+  if (stopTimes.length === 0 || "shape_dist_traveled" in stopTimes[0]) {
+    return stopTimes;
+  }
+
+  const shapeIdByTrip = new Map(
+    trips.map((row) => [row.trip_id, row.shape_id]),
+  );
+  const pointByStop = new Map(
+    stops.map((row) => [
+      row.stop_id,
+      { lat: Number(row.stop_lat), lon: Number(row.stop_lon) },
+    ]),
+  );
+
+  const rowsByShape = new Map<string, GtfsRow[]>();
+  for (const row of shapes) {
+    const points = rowsByShape.get(row.shape_id) ?? [];
+    points.push(row);
+    rowsByShape.set(row.shape_id, points);
+  }
+
+  const pathByShape = new Map<string, ShapePoint[]>();
+  for (const [shapeId, rows] of rowsByShape) {
+    pathByShape.set(
+      shapeId,
+      rows
+        .sort(
+          (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence),
+        )
+        .map((row) => ({
+          lat: Number(row.shape_pt_lat),
+          lon: Number(row.shape_pt_lon),
+          distKm: Number(row.shape_dist_traveled),
+        })),
+    );
+  }
+
+  const stopTimesByTrip = new Map<string, GtfsRow[]>();
+  for (const row of stopTimes) {
+    const rows = stopTimesByTrip.get(row.trip_id) ?? [];
+    rows.push(row);
+    stopTimesByTrip.set(row.trip_id, rows);
+  }
+
+  const result: GtfsRow[] = [];
+
+  for (const [tripId, rows] of stopTimesByTrip) {
+    const path = pathByShape.get(shapeIdByTrip.get(tripId) ?? "");
+    let cursor = 0;
+
+    rows.sort((a, b) => Number(a.stop_sequence) - Number(b.stop_sequence));
+
+    for (const row of rows) {
+      const stop = pointByStop.get(row.stop_id);
+
+      if (!path || path.length < 2 || !stop) {
+        result.push({ ...row, shape_dist_traveled: "" });
+        continue;
+      }
+
+      const projected = projectForward(stop, path, cursor);
+      cursor = projected.segmentIndex;
+      result.push({ ...row, shape_dist_traveled: projected.km.toFixed(6) });
+    }
+  }
+
+  return result;
+}
+
+function projectForward(
+  point: { lat: number; lon: number },
+  path: ShapePoint[],
+  fromSegment: number,
+): { km: number; segmentIndex: number } {
+  let bestIndex = fromSegment;
+  let bestFraction = 0;
+  let bestDistanceSquared = Infinity;
+
+  // Degrees are compared as ratios only, so no metre conversion is needed.
+  for (let index = fromSegment; index < path.length - 1; index += 1) {
+    const start = path[index];
+    const end = path[index + 1];
+    const cosLat = Math.cos(((start.lat + end.lat) / 2) * (Math.PI / 180));
+    const segmentX = (end.lon - start.lon) * cosLat;
+    const segmentY = end.lat - start.lat;
+    const pointX = (point.lon - start.lon) * cosLat;
+    const pointY = point.lat - start.lat;
+    const lengthSquared = segmentX * segmentX + segmentY * segmentY;
+    const fraction =
+      lengthSquared === 0
+        ? 0
+        : Math.min(
+            1,
+            Math.max(
+              0,
+              (pointX * segmentX + pointY * segmentY) / lengthSquared,
+            ),
+          );
+    const offX = pointX - fraction * segmentX;
+    const offY = pointY - fraction * segmentY;
+    const distanceSquared = offX * offX + offY * offY;
+
+    if (distanceSquared < bestDistanceSquared) {
+      bestDistanceSquared = distanceSquared;
+      bestIndex = index;
+      bestFraction = fraction;
+    }
+  }
+
+  const start = path[bestIndex];
+  const end = path[bestIndex + 1];
+
+  return {
+    segmentIndex: bestIndex,
+    km: start.distKm + bestFraction * (end.distKm - start.distKm),
+  };
 }

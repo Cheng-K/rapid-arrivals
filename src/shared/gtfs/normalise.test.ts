@@ -21,23 +21,27 @@ function load(name: string, agencyId: string): FeedTables {
 
 let kl: FeedTables;
 let mrt: FeedTables;
+let klTables: ReturnType<typeof normaliseFeed>;
+let mrtTables: ReturnType<typeof normaliseFeed>;
 
 beforeAll(() => {
   kl = load("rapid-bus-kl.zip", "rapidkl");
   mrt = load("rapid-bus-mrtfeeder.zip", "rapidkl-mrtfeeder");
+  klTables = normaliseFeed(kl);
+  mrtTables = normaliseFeed(mrt);
 });
 
 describe("normaliseFeed", () => {
   test("synthesises agency_id for the feed that has no agency_id column", () => {
-    expect(normaliseFeed(mrt)["agency.txt"][0]).toMatchObject({
+    expect(mrtTables["agency.txt"][0]).toMatchObject({
       agency_id: "rapidkl-mrtfeeder",
       agency_name: "MRT Feeder Bus",
     });
-    expect(normaliseFeed(kl)["agency.txt"][0]?.agency_id).toBe("rapidkl");
+    expect(klTables["agency.txt"][0]?.agency_id).toBe("rapidkl");
   });
 
   test("fills the empty agency_id on mrtfeeder routes", () => {
-    const route = normaliseFeed(mrt)["routes.txt"].find(
+    const route = mrtTables["routes.txt"].find(
       (row) => row.route_id === "30000143",
     );
 
@@ -45,10 +49,10 @@ describe("normaliseFeed", () => {
   });
 
   test("resolves a display route name when route_short_name is empty", () => {
-    const mrtRoute = normaliseFeed(mrt)["routes.txt"].find(
+    const mrtRoute = mrtTables["routes.txt"].find(
       (row) => row.route_id === "30000143",
     );
-    const klRoute = normaliseFeed(kl)["routes.txt"].find(
+    const klRoute = klTables["routes.txt"].find(
       (row) => row.route_id === "B1000",
     );
 
@@ -57,10 +61,10 @@ describe("normaliseFeed", () => {
   });
 
   test("emits route colours empty for mrtfeeder and keeps them for kl", () => {
-    const mrtRoute = normaliseFeed(mrt)["routes.txt"].find(
+    const mrtRoute = mrtTables["routes.txt"].find(
       (row) => row.route_id === "30000143",
     );
-    const klRoute = normaliseFeed(kl)["routes.txt"].find(
+    const klRoute = klTables["routes.txt"].find(
       (row) => row.route_id === "B1000",
     );
 
@@ -69,10 +73,10 @@ describe("normaliseFeed", () => {
   });
 
   test("emits stop_code and stop_desc for both feeds, empty where absent", () => {
-    const klStop = normaliseFeed(kl)["stops.txt"].find(
+    const klStop = klTables["stops.txt"].find(
       (row) => row.stop_id === "1005840",
     );
-    const mrtStop = normaliseFeed(mrt)["stops.txt"].find(
+    const mrtStop = mrtTables["stops.txt"].find(
       (row) => row.stop_id === "12000321",
     );
 
@@ -84,7 +88,7 @@ describe("normaliseFeed", () => {
   });
 
   test("computes cumulative shape distance in kilometres for kl", () => {
-    const shape = normaliseFeed(kl)["shapes.txt"].filter(
+    const shape = klTables["shapes.txt"].filter(
       (row) => row.shape_id === "U222002",
     );
 
@@ -93,7 +97,7 @@ describe("normaliseFeed", () => {
   });
 
   test("preserves mrtfeeder's own shape distances verbatim", () => {
-    const shape = normaliseFeed(mrt)["shapes.txt"].filter(
+    const shape = mrtTables["shapes.txt"].filter(
       (row) => row.shape_id === "1000000061",
     );
 
@@ -102,11 +106,10 @@ describe("normaliseFeed", () => {
   });
 
   test("derives a headsign from the last stop only when upstream has none", () => {
-    const trips = normaliseFeed(kl)["trips.txt"];
-    const klTrip = trips.find(
+    const klTrip = klTables["trips.txt"].find(
       (row) => row.trip_id === "weekday_S1040_S104002_0",
     );
-    const mrtTrip = normaliseFeed(mrt)["trips.txt"].find(
+    const mrtTrip = mrtTables["trips.txt"].find(
       (row) => row.trip_id === "261030010049S10",
     );
 
@@ -115,17 +118,17 @@ describe("normaliseFeed", () => {
   });
 
   test("carries calendar_dates only where upstream ships them", () => {
-    expect(normaliseFeed(kl)["calendar_dates.txt"]).toHaveLength(0);
-    expect(normaliseFeed(mrt)["calendar_dates.txt"]).toHaveLength(4);
+    expect(klTables["calendar_dates.txt"]).toHaveLength(0);
+    expect(mrtTables["calendar_dates.txt"]).toHaveLength(4);
   });
 
   test("carries frequencies only where upstream ships them", () => {
-    expect(normaliseFeed(kl)["frequencies.txt"]).toHaveLength(2116);
-    expect(normaliseFeed(mrt)["frequencies.txt"]).toHaveLength(0);
+    expect(klTables["frequencies.txt"]).toHaveLength(2116);
+    expect(mrtTables["frequencies.txt"]).toHaveLength(0);
   });
 
   test("emits columns in GTFS reference order regardless of input order", () => {
-    const route = normaliseFeed(mrt)["routes.txt"][0];
+    const route = mrtTables["routes.txt"][0];
 
     expect(Object.keys(route)).toEqual([
       "route_id",
@@ -136,6 +139,102 @@ describe("normaliseFeed", () => {
       "route_color",
       "route_text_color",
     ]);
+  });
+});
+
+describe("stop_times shape distance", () => {
+  test("computes it along the shape for a feed that omits it", () => {
+    const feed: FeedTables = {
+      name: "synthetic",
+      agencyId: "synthetic",
+      tables: {
+        "stops.txt": [
+          {
+            stop_id: "s1",
+            stop_name: "Start",
+            stop_lat: "3.0",
+            stop_lon: "101.0000",
+          },
+          {
+            stop_id: "s2",
+            stop_name: "Three quarters",
+            stop_lat: "3.0",
+            stop_lon: "101.0015",
+          },
+        ],
+        "trips.txt": [
+          {
+            route_id: "R",
+            service_id: "daily",
+            trip_id: "t1",
+            trip_headsign: "End",
+            direction_id: "0",
+            shape_id: "sh1",
+          },
+        ],
+        "stop_times.txt": [
+          {
+            trip_id: "t1",
+            arrival_time: "06:00:00",
+            departure_time: "06:00:00",
+            stop_id: "s1",
+            stop_sequence: "1",
+            stop_headsign: "",
+          },
+          {
+            trip_id: "t1",
+            arrival_time: "06:05:00",
+            departure_time: "06:05:00",
+            stop_id: "s2",
+            stop_sequence: "2",
+            stop_headsign: "",
+          },
+        ],
+        "shapes.txt": [
+          {
+            shape_id: "sh1",
+            shape_pt_lat: "3.0",
+            shape_pt_lon: "101.0000",
+            shape_pt_sequence: "1",
+          },
+          {
+            shape_id: "sh1",
+            shape_pt_lat: "3.0",
+            shape_pt_lon: "101.0020",
+            shape_pt_sequence: "2",
+          },
+        ],
+      },
+    };
+
+    const rows = normaliseFeed(feed)["stop_times.txt"];
+
+    expect(rows[0]?.shape_dist_traveled).toBe("0.000000");
+    expect(rows[1]?.shape_dist_traveled).toBe("0.166564");
+  });
+
+  test("preserves mrtfeeder's own stop_times distances", () => {
+    const row = mrtTables["stop_times.txt"].find(
+      (entry) =>
+        entry.trip_id === "261030030001S10" && entry.stop_sequence === "1",
+    );
+
+    expect(row?.shape_dist_traveled).toBe("0.11169799999999999");
+  });
+
+  test("projects a real kl trip monotonically", () => {
+    const rows = klTables["stop_times.txt"]
+      .filter((entry) => entry.trip_id === "weekday_S1040_S104002_0")
+      .sort((a, b) => Number(a.stop_sequence) - Number(b.stop_sequence));
+    const km = rows.map((row) => Number(row.shape_dist_traveled));
+
+    expect(km.length).toBeGreaterThan(10);
+    expect(rows.every((row) => row.shape_dist_traveled !== "")).toBe(true);
+    expect(km.every(Number.isFinite)).toBe(true);
+    expect(km.at(-1)).toBeGreaterThan(1);
+    for (let index = 1; index < km.length; index += 1) {
+      expect(km[index]).toBeGreaterThanOrEqual(km[index - 1]);
+    }
   });
 });
 
