@@ -180,3 +180,53 @@ describe("realtime routes", () => {
     expect((await get("/avl")).status).toBe(503);
   });
 });
+
+describe("GET /api/stops/:id/arrivals", () => {
+  const appWithArrivals = () =>
+    createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      arrivals: async () => [
+        {
+          routeId: "R1",
+          routeShortName: "1",
+          routeColor: "",
+          routeTextColor: "",
+          directionId: "0",
+          headsign: "H",
+          provenance: "live" as const,
+          etaSec: 120,
+          ageSec: 30,
+          vehicleId: "V1",
+        },
+      ],
+    });
+
+  test("returns the stop, rows and attribution", async () => {
+    const response = await appWithArrivals().request(
+      "/api/stops/1005840/arrivals",
+    );
+    const body = (await response.json()) as {
+      stop: { id: string; name: string };
+      serverTime: string;
+      arrivals: { provenance: string; etaSec: number }[];
+      attribution: string;
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.stop).toMatchObject({ id: "1005840" });
+    expect(body.arrivals[0]).toMatchObject({
+      provenance: "live",
+      etaSec: 120,
+    });
+    expect(body.attribution).toContain("data.gov.my");
+    expect(Number.isNaN(Date.parse(body.serverTime))).toBe(false);
+  });
+
+  test("404s for an unknown stop", async () => {
+    expect(
+      (await appWithArrivals().request("/api/stops/nope/arrivals")).status,
+    ).toBe(404);
+  });
+});

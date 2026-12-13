@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import { realtimeUrl } from "../shared/upstream";
 import { decodeFeed } from "../shared/realtime/avl";
+import { sanitiseReports } from "../shared/realtime/sanitise";
 import { createPoller } from "./poller";
 
 const FIXTURES = join(import.meta.dirname, "../../test/fixtures/realtime");
@@ -85,6 +86,19 @@ describe("pollOnce", () => {
     expect(kl?.stale).toBe(true);
     expect(kl?.lastError).toContain("503");
     expect(decodeFeed("merged", poller.avl()).reports).toHaveLength(48 + 105);
+  });
+
+  test("exposes the age of a cached vehicle", async () => {
+    await poller.pollOnce();
+    const kept = sanitiseReports(
+      decodeFeed("rapid-bus-kl", bytes("rapid-bus-kl")).reports,
+      now,
+    ).reports[0];
+
+    expect(poller.vehicleAge(kept?.vehicleId ?? "", now)).toBe(
+      now - (kept?.timestamp ?? 0),
+    );
+    expect(poller.vehicleAge("no-such-vehicle", now)).toBeNull();
   });
 
   test("does not call upstream when the governor has no token", async () => {

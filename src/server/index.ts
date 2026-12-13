@@ -1,13 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { serve } from "@hono/node-server";
 import { parseTable } from "../shared/gtfs/csv.ts";
+import { buildSchedule } from "../shared/gtfs/schedule.ts";
 import { readZipEntries } from "../shared/gtfs/zip.ts";
 import { createActivityGate } from "../shared/realtime/gate.ts";
 import { createGovernor } from "../shared/realtime/governor.ts";
 import { realtimeUrl } from "../shared/upstream.ts";
+import { arrivalsForStop } from "./adapter.ts";
 import { createApp } from "./app.ts";
 import { buildIndex } from "./gtfs-index.ts";
 import { createPoller } from "./poller.ts";
+import { createTransitClockClient } from "./transitclock.ts";
 
 const zipPath = process.env.GTFS_ZIP ?? ".deploy/gtfs.zip";
 const categories = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
@@ -40,12 +43,31 @@ const timer = setInterval(() => {
   void poller.pollOnce();
 }, pollIntervalMs);
 
+const schedule = buildSchedule(tables);
+const transitclock =
+  process.env.TRANSITCLOCK_URL && process.env.TRANSITCLOCK_KEY
+    ? createTransitClockClient({
+        baseUrl: process.env.TRANSITCLOCK_URL,
+        apiKey: process.env.TRANSITCLOCK_KEY,
+      })
+    : undefined;
+
 const port = Number(process.env.PORT ?? 3000);
 serve({
   fetch: createApp(buildIndex(tables), {
     avl: poller.avl,
     feeds: poller.feeds,
     recordActivity: gate.record,
+    arrivals: (stopId) =>
+      arrivalsForStop(
+        {
+          schedule,
+          transitclock,
+          now: () => new Date(),
+          ageForVehicle: (vehicleId) => poller.vehicleAge(vehicleId, now()),
+        },
+        stopId,
+      ),
   }).fetch,
   port,
 });

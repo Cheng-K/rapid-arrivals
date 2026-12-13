@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { nearestStops, searchStops } from "./gtfs-index.ts";
+import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
 
 const ATTRIBUTION = "Data by data.gov.my, CC BY 4.0";
@@ -10,6 +11,7 @@ export interface RealtimeHandlers {
   avl: () => Uint8Array;
   feeds: () => unknown;
   recordActivity: () => void;
+  arrivals?: (stopId: string) => Promise<ArrivalRow[]>;
 }
 
 export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
@@ -67,6 +69,20 @@ export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
     }
 
     return c.json({ stops: searchStops(index, query, limit) });
+  });
+
+  app.get("/api/stops/:id/arrivals", async (c) => {
+    const stop = index.stopById.get(c.req.param("id"));
+    if (!stop) return c.json({ error: "stop not found" }, 404);
+
+    const arrivals = realtime?.arrivals ? await realtime.arrivals(stop.id) : [];
+
+    return c.json({
+      stop: { id: stop.id, name: stop.name },
+      serverTime: new Date().toISOString(),
+      arrivals,
+      attribution: ATTRIBUTION,
+    });
   });
 
   app.get("/api/stops/:id", (c) => {

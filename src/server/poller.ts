@@ -37,6 +37,7 @@ export interface Poller {
   avl: () => Uint8Array;
   feeds: () => FeedStatus[];
   summary: () => { gateSkips: number; governorSkips: number };
+  vehicleAge: (vehicleId: string, at: number) => number | null;
 }
 
 const emptyDrops = (): DropCounts => ({
@@ -132,6 +133,17 @@ export function createPoller(deps: PollerDeps): Poller {
 
     summary() {
       return summary;
+    },
+
+    vehicleAge(vehicleId, at) {
+      for (const state of states) {
+        const report = state.reports.find(
+          (candidate) => candidate.vehicleId === vehicleId,
+        );
+        if (report?.timestamp != null) return at - report.timestamp;
+      }
+
+      return null;
     },
   };
 }
