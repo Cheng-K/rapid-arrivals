@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { parseTable } from "../shared/gtfs/csv";
 import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
 import { readZipEntries } from "../shared/gtfs/zip";
@@ -133,5 +133,50 @@ describe("GET /api/stops/:id", () => {
 
   test("404s for an unknown stop", async () => {
     expect((await get("/api/stops/does-not-exist")).status).toBe(404);
+  });
+});
+
+describe("realtime routes", () => {
+  const realtimeApp = () =>
+    createApp(index, {
+      avl: () => new Uint8Array([1, 2, 3]),
+      feeds: () => [{ name: "rapid-bus-kl", stale: false }],
+      recordActivity: vi.fn(),
+    });
+
+  test("serves /avl as protobuf from the poller", async () => {
+    const response = await realtimeApp().request("/avl");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-protobuf");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  test("exposes per-feed diagnostics", async () => {
+    const response = await realtimeApp().request("/api/feeds");
+    const body = (await response.json()) as {
+      feeds: { name: string; stale: boolean }[];
+    };
+
+    expect(body.feeds).toEqual([{ name: "rapid-bus-kl", stale: false }]);
+  });
+
+  test("counts API traffic towards the activity gate", async () => {
+    const recordActivity = vi.fn();
+    const app = createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity,
+    });
+
+    await app.request("/api/health");
+
+    expect(recordActivity).toHaveBeenCalled();
+  });
+
+  test("503s on /avl when no poller is wired", async () => {
+    expect((await get("/avl")).status).toBe(503);
   });
 });

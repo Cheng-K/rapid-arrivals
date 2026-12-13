@@ -6,10 +6,36 @@ const ATTRIBUTION = "Data by data.gov.my, CC BY 4.0";
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
-export function createApp(index: GtfsIndex) {
+export interface RealtimeHandlers {
+  avl: () => Uint8Array;
+  feeds: () => unknown;
+  recordActivity: () => void;
+}
+
+export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
   const app = new Hono();
 
+  if (realtime) {
+    // Client traffic only: TransitClock's own /avl polling must not count.
+    app.use("/api/*", async (_c, next) => {
+      realtime.recordActivity();
+      await next();
+    });
+  }
+
   app.get("/api/health", (c) => c.json({ status: "ok" }));
+
+  app.get("/api/feeds", (c) => c.json({ feeds: realtime?.feeds() ?? [] }));
+
+  app.get("/avl", (c) => {
+    if (!realtime) {
+      return c.json({ error: "realtime not configured" }, 503);
+    }
+
+    return new Response(realtime.avl(), {
+      headers: { "content-type": "application/x-protobuf" },
+    });
+  });
 
   app.get("/api/meta", (c) =>
     c.json({
