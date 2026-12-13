@@ -52,9 +52,10 @@ const transitclock =
       })
     : undefined;
 
+const index = buildIndex(tables);
 const port = Number(process.env.PORT ?? 3000);
 serve({
-  fetch: createApp(buildIndex(tables), {
+  fetch: createApp(index, {
     avl: poller.avl,
     feeds: poller.feeds,
     recordActivity: gate.record,
@@ -65,6 +66,7 @@ serve({
           transitclock,
           now: () => new Date(),
           ageForVehicle: (vehicleId) => poller.vehicleAge(vehicleId, now()),
+          routeColors: (routeId) => index.routeById.get(routeId),
         },
         stopId,
       ),

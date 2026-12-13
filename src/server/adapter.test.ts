@@ -68,6 +68,26 @@ describe("arrivalsForStop", () => {
     ]);
   });
 
+  test("carries route colours onto live rows when known", async () => {
+    const rows = await arrivalsForStop(
+      {
+        schedule: scheduleOf([]),
+        transitclock: sourceOf([live()]),
+        now,
+        routeColors: (routeId) =>
+          routeId === "R1"
+            ? { color: "21618C", textColor: "FFFFFF" }
+            : undefined,
+      },
+      "s1",
+    );
+
+    expect(rows[0]).toMatchObject({
+      routeColor: "21618C",
+      routeTextColor: "FFFFFF",
+    });
+  });
+
   test("falls back to scheduled rows when TransitClock fails", async () => {
     const rows = await arrivalsForStop(
       {

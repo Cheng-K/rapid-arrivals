@@ -35,6 +35,9 @@ export interface AdapterDeps {
   transitclock?: TransitClockSource;
   now: () => Date;
   ageForVehicle?: (vehicleId: string) => number | null;
+  routeColors?: (
+    routeId: string,
+  ) => { color: string; textColor: string } | undefined;
 }
 
 const DEFAULT_LIMIT = 6;
@@ -91,11 +94,13 @@ function toRow(
   etaSec: number,
   deps: AdapterDeps,
 ): ArrivalRow {
+  const colors = deps.routeColors?.(prediction.routeId);
+
   return {
     routeId: prediction.routeId,
     routeShortName: prediction.routeShortName,
-    routeColor: "",
-    routeTextColor: "",
+    routeColor: colors?.color ?? "",
+    routeTextColor: colors?.textColor ?? "",
     directionId: prediction.directionId,
     headsign: prediction.headsign,
     provenance: "live",
