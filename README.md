@@ -148,7 +148,9 @@ program talking to it over HTTP. Its source is not vendored into this repository
 
 Requires Node 24 and a merged GTFS archive at `.deploy/gtfs.zip` (produced by
 `npm run merge`; the TransitClock stack is optional for the API — without it
-arrivals fall back to schedules and headways).
+arrivals fall back to schedules and headways). `npm run dev` loads a local
+`.env` if present; copy `.env.example` and set `TRANSITCLOCK_URL` and
+`TRANSITCLOCK_KEY` to enable live predictions.
 
 ```
 npm run dev          # API server on :3000
