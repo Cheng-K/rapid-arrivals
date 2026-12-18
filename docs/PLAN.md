@@ -364,8 +364,9 @@ with zero horizontal overflow.
 
 Landed: `vite-plugin-pwa` manifest and Workbox service worker with a precached
 app shell and stale-while-revalidate caches for `/api/stops/:id/arrivals` and
-`/api/stops?q=`; PWA icons under `public/icons/` (paper ground, ink stop-pole
-mark, maskable safe-zone checked); an offline notice strip below the header on
+`/api/stops?q=`; PWA icons under `public/icons/` (paper ground, ink metro
+roundel with bus cab and two-sleeper track bar, maskable safe-zone checked); an
+offline notice strip below the header on
 the arrivals screens (`OFFLINE` plate + "Showing last known arrivals."), driven
 by browser offline state plus a no-store `/api/health` reachability probe so a
 connected device on a dead link is covered; arrival age derived from the cached
