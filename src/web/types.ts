@@ -1,0 +1,41 @@
+export interface Stop {
+  id: string;
+  name: string;
+  code: string;
+  desc: string;
+  lat: number;
+  lon: number;
+  distanceM?: number;
+}
+
+export interface Arrival {
+  routeId: string;
+  routeShortName: string;
+  routeColor: string;
+  routeTextColor: string;
+  directionId: string;
+  headsign: string;
+  provenance: "live" | "scheduled" | "scheduled_headway";
+  etaSec: number | null;
+  ageSec: number | null;
+  vehicleId?: string;
+  headwaySec?: number;
+  windowStart?: string;
+  windowEnd?: string;
+}
+
+export interface ArrivalsResponse {
+  stop: { id: string; name: string };
+  serverTime: string;
+  arrivals: Arrival[];
+  attribution: string;
+}
+
+export interface SearchResponse {
+  stops: Stop[];
+}
+
+export type Route =
+  | { name: "home" }
+  | { name: "search" }
+  | { name: "stop"; id: string };

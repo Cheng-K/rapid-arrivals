@@ -34,7 +34,7 @@ export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
       return c.json({ error: "realtime not configured" }, 503);
     }
 
-    return new Response(realtime.avl(), {
+    return new Response(realtime.avl().slice(), {
       headers: { "content-type": "application/x-protobuf" },
     });
   });

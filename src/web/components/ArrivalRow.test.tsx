@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import type { Arrival } from "../types";
+import { ArrivalRow } from "./ArrivalRow";
+
+const base: Arrival = {
+  routeId: "R1",
+  routeShortName: "821",
+  routeColor: "21618C",
+  routeTextColor: "FFFFFF",
+  directionId: "0",
+  headsign: "KL Sentral",
+  provenance: "live",
+  etaSec: 120,
+  ageSec: null,
+};
+
+describe("ArrivalRow", () => {
+  test("renders a provenance plate on every row", () => {
+    const cases: [Arrival, string][] = [
+      [base, "LIVE"],
+      [{ ...base, provenance: "scheduled", ageSec: null }, "SCHEDULED"],
+      [
+        {
+          ...base,
+          provenance: "scheduled_headway",
+          etaSec: null,
+          headwaySec: 1800,
+          windowStart: "06:00",
+          windowEnd: "19:30",
+        },
+        "EVERY 30 MIN",
+      ],
+    ];
+
+    for (const [row, label] of cases) {
+      const { unmount } = render(
+        <ArrivalRow row={row} elapsedSec={0} />,
+      );
+      expect(screen.getByText(label)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  test("renders a headway row as a window with no countdown", () => {
+    render(
+      <ArrivalRow
+        row={{
+          ...base,
+          provenance: "scheduled_headway",
+          etaSec: null,
+          headwaySec: 1800,
+          windowStart: "06:00",
+          windowEnd: "19:30",
+        }}
+        elapsedSec={0}
+      />,
+    );
+
+    expect(screen.getByText("06:00–19:30")).toBeInTheDocument();
+    expect(screen.getByText("EVERY 30 MIN")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  });
+
+  test("renders a live countdown and vehicle age without a live region", () => {
+    render(
+      <ArrivalRow row={{ ...base, etaSec: 125, ageSec: 60 }} elapsedSec={0} />,
+    );
+
+    const timer = screen.getByRole("timer");
+    expect(timer).toHaveTextContent("3 min");
+    expect(timer).toHaveAttribute("aria-live", "off");
+    expect(screen.getByText("1 min old")).toBeInTheDocument();
+  });
+
+  test("shows the route short name and destination", () => {
+    render(<ArrivalRow row={base} elapsedSec={0} />);
+
+    expect(screen.getByText("821")).toBeInTheDocument();
+    expect(screen.getByText("KL Sentral")).toBeInTheDocument();
+  });
+});
