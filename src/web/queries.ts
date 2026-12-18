@@ -26,7 +26,12 @@ export function searchQueryOptions(query: string) {
 
 export function useArrivals(stopId: string) {
   const query = useQuery(arrivalsQueryOptions(stopId));
-  const elapsedSec = useSecondsSince(query.data ? query.dataUpdatedAt : null);
+  const serverTimeMs = query.data ? Date.parse(query.data.serverTime) : null;
+  const elapsedSec = useSecondsSince(
+    serverTimeMs !== null && Number.isFinite(serverTimeMs)
+      ? serverTimeMs
+      : null,
+  );
 
   return { query, elapsedSec };
 }

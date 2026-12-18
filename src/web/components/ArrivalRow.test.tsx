@@ -81,4 +81,36 @@ describe("ArrivalRow", () => {
     expect(screen.getByText("821")).toBeInTheDocument();
     expect(screen.getByText("KL Sentral")).toBeInTheDocument();
   });
+
+  test("demotes rows at ten minutes of age to last known", () => {
+    render(
+      <ArrivalRow row={{ ...base, etaSec: 120, ageSec: 90 }} elapsedSec={600} />,
+    );
+
+    expect(screen.getByText("LAST KNOWN")).toBeInTheDocument();
+    expect(screen.getByText("Last known 10 min ago")).toBeInTheDocument();
+    expect(screen.queryByText("LIVE")).not.toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    expect(screen.queryByText(/old$/)).not.toBeInTheDocument();
+  });
+
+  test("demotes headway rows at ten minutes of age to last known", () => {
+    render(
+      <ArrivalRow
+        row={{
+          ...base,
+          provenance: "scheduled_headway",
+          etaSec: null,
+          headwaySec: 1800,
+          windowStart: "06:00",
+          windowEnd: "19:30",
+        }}
+        elapsedSec={600}
+      />,
+    );
+
+    expect(screen.getByText("LAST KNOWN")).toBeInTheDocument();
+    expect(screen.getByText("Last known 10 min ago")).toBeInTheDocument();
+    expect(screen.queryByText("06:00–19:30")).not.toBeInTheDocument();
+  });
 });

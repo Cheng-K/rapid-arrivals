@@ -3,9 +3,11 @@
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.
 
-> **Status: backend and front-end MVP implemented; accuracy gates open.**
-> Phases 0–3 are in place; the Phase 0 and Phase 2 measured-accuracy gates are
-> still open, and the Phase 1 import wiring is deferred to Phase 6. See
+> **Status: backend, front-end MVP and PWA/offline implemented; accuracy gates open.**
+> Phases 0–4 are in place. Phase 4's deployed-install criterion and Lighthouse
+> audit still wait on Phase 6 (HTTPS/domain and same-origin serving of `dist/`);
+> the Phase 0 and Phase 2 measured-accuracy gates are still open, and the
+> Phase 1 import wiring is deferred to Phase 6. See
 > [docs/PLAN.md](docs/PLAN.md) for the build order and current status,
 > [DESIGN.md](DESIGN.md) for the visual system, and
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified API evidence

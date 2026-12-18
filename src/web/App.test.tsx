@@ -11,9 +11,12 @@ import type { ArrivalsResponse } from "./types";
 const STOP_ID = "1005840";
 const STOP_NAME = "STESEN BRT SETIA JAYA";
 
-const arrivalsFor = (etaSec = 125): ArrivalsResponse => ({
+const arrivalsFor = (
+  etaSec = 125,
+  serverTime = new Date().toISOString(),
+): ArrivalsResponse => ({
   stop: { id: STOP_ID, name: STOP_NAME },
-  serverTime: "2026-12-13T05:00:00.000Z",
+  serverTime,
   arrivals: [
     {
       routeId: "R1",
@@ -42,6 +45,7 @@ function installFetch(arrivals = arrivalsFor()) {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
 
+    if (url === "/api/health") return fakeResponse({ status: "ok" });
     if (url.includes("/arrivals")) return fakeResponse(arrivals);
 
     if (url.startsWith("/api/stops?q=")) {
@@ -88,9 +92,26 @@ function setVisibility(state: DocumentVisibilityState) {
   window.dispatchEvent(new Event("visibilitychange"));
 }
 
+function setOnline(online: boolean) {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    get: () => online,
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, "", "/");
+  setOnline(true);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/health") {
+        return fakeResponse({ status: "ok" });
+      }
+      throw new Error(`unexpected fetch ${String(input)}`);
+    }),
+  );
 });
 
 afterEach(() => {
@@ -98,6 +119,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   setVisibility("visible");
+  setOnline(true);
 });
 
 describe("home screen", () => {
@@ -139,6 +161,9 @@ describe("home screen", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input) === "/api/health") {
+          return fakeResponse({ status: "ok" });
+        }
         if (!String(input).includes("/arrivals")) {
           throw new Error("unexpected");
         }
@@ -201,6 +226,81 @@ describe("search and favourites", () => {
   });
 });
 
+describe("offline and last known", () => {
+  test("shows the offline notice strip while offline and hides it when back online", async () => {
+    installFetch();
+    setOnline(false);
+    renderApp();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "OFFLINEShowing last known arrivals.",
+    );
+
+    await act(async () => {
+      setOnline(true);
+      window.dispatchEvent(new Event("online"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+  });
+
+  test("keeps the arrivals strip off the about screen", () => {
+    window.history.replaceState(null, "", "/#/about");
+    setOnline(false);
+    renderApp();
+
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+  });
+
+  test("renders cached arrivals as last known based on serverTime age", async () => {
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
+    const twelveMinutesAgo = new Date(Date.now() - 12 * 60_000).toISOString();
+    installFetch(arrivalsFor(125, twelveMinutesAgo));
+
+    renderApp();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(screen.getByText("LAST KNOWN")).toBeInTheDocument();
+    expect(screen.getByText("Last known 12 min ago")).toBeInTheDocument();
+    expect(screen.getByText("Updated 12 min ago")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  });
+});
+
+describe("about", () => {
+  test("footer links to the about screen", () => {
+    renderApp();
+
+    expect(screen.getByRole("link", { name: "About" })).toHaveAttribute(
+      "href",
+      "#/about",
+    );
+  });
+
+  test("explains holiday limits, install steps and offline last-known behaviour", async () => {
+    window.history.replaceState(null, "", "/#/about");
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { name: "About" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Public holidays" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/rapid-bus-mrtfeeder/)).toBeInTheDocument();
+    expect(screen.getByText(/rapid-bus-kl/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Install on your phone" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Offline and last known arrivals" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/10 minutes/)).toBeInTheDocument();
+  });
+});
+
 describe("polling and countdown", () => {
   test("the countdown ticks locally without a network request per tick", async () => {
     localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
@@ -210,14 +310,14 @@ describe("polling and countdown", () => {
 
     await screen.findByText(STOP_NAME);
     expect(screen.getByRole("timer")).toHaveTextContent("1 min");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(arrivalCalls(fetchMock)).toBe(1);
 
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
 
     expect(screen.getByRole("timer")).toHaveTextContent("Now");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(arrivalCalls(fetchMock)).toBe(1);
   });
 
   test("polling pauses while the document is hidden", async () => {
@@ -227,13 +327,13 @@ describe("polling and countdown", () => {
     renderApp();
 
     await screen.findByText(STOP_NAME);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(arrivalCalls(fetchMock)).toBe(1);
 
     setVisibility("hidden");
     act(() => {
       vi.advanceTimersByTime(31_000);
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(arrivalCalls(fetchMock)).toBe(1);
 
     await act(async () => {
       setVisibility("visible");
@@ -241,6 +341,12 @@ describe("polling and countdown", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(arrivalCalls(fetchMock)).toBe(2);
   });
 });
+
+function arrivalCalls(mock: ReturnType<typeof installFetch>): number {
+  return mock.mock.calls.filter(([input]) =>
+    String(input).includes("/arrivals"),
+  ).length;
+}

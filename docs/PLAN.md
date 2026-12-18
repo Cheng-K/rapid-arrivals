@@ -360,6 +360,28 @@ with zero horizontal overflow.
 - Aeroplane mode: the app opens instantly and shows pinned stops with aged data.
 - Lighthouse PWA and accessibility audits pass.
 
+**Status 2026-12-18: PWA and offline implemented; deployed install and Lighthouse acceptance still open.**
+
+Landed: `vite-plugin-pwa` manifest and Workbox service worker with a precached
+app shell and stale-while-revalidate caches for `/api/stops/:id/arrivals` and
+`/api/stops?q=`; PWA icons under `public/icons/` (paper ground, ink stop-pole
+mark, maskable safe-zone checked); an offline notice strip below the header on
+the arrivals screens (`OFFLINE` plate + "Showing last known arrivals."), driven
+by browser offline state plus a no-store `/api/health` reachability probe so a
+connected device on a dead link is covered; arrival age derived from the cached
+`serverTime` rather than fetch time; rows at ≥10 minutes demoted to a `LAST
+KNOWN` plate with "Last known N min ago" replacing countdowns/windows (no timer
+role, no duplicated row age); `#/about` with the per-feed holiday limitation,
+iOS/Android install steps, offline/data explanation and attribution, linked from
+the footer with a 40px tap target. Verified 2026-12-18: 119 tests passing (12 new
+web tests), `tsc --noEmit`, ESLint, `vite build` generating
+`dist/manifest.webmanifest` and `dist/sw.js`, and a local production build served
+offline against a stubbed API showing the cached shell, cached arrivals, offline
+strip and last-known rows with zero extra API hits; impeccable finish review
+fixes applied (unreachable probe, scoped strip, footer tap target, design-system
+record). Open: install from the deployed URL (needs Phase 6 HTTPS / domain and
+same-origin serving of `dist/`) and Lighthouse PWA/accessibility audits.
+
 ---
 
 ## Phase 5 — Error handling, resilience and hardening

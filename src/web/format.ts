@@ -70,10 +70,17 @@ export function formatHeaderDate(at: Date): string {
   return `KL · ${part("weekday")} ${part("day")} ${part("month")}`;
 }
 
+export const LAST_KNOWN_AFTER_SEC = 10 * 60;
+
+export function isLastKnown(ageSec: number): boolean {
+  return ageSec >= LAST_KNOWN_AFTER_SEC;
+}
+
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, "");
 
   if (path === "/search") return { name: "search" };
+  if (path === "/about") return { name: "about" };
 
   const stop = /^\/stop\/([^/]+)$/.exec(path);
   if (stop) return { name: "stop", id: decodeURIComponent(stop[1]) };

@@ -200,6 +200,7 @@ A paper-first palette: one ink, two paper tones, two rule greys, three semantic 
 - **Headline** (800, 1.45rem screen title / 1.35rem empty-state title, line-height 1.15–1.2, letter-spacing -0.02em): screen titles ("Search stops") and the empty-home heading; notice titles sit at 1rem/800.
 - **Title** (800, 1.05rem stop title / 0.82rem card title, uppercase, letter-spacing 0.06–0.07em, line-height 1.3): stop names on cards and the detail header. The brand lockup is 1.05rem/800 at -0.015em, lowercase.
 - **Headway window** (800, 1.05rem, line-height 1.1, tabular): service spans such as "06:15–24:15" in headway rows — deliberately smaller than any countdown.
+- **Last-known answer** (700, 0.82rem, line-height 1.2, tabular, muted ink): replaces the countdown or headway window once response data reaches 10 minutes of age; never uses the countdown type and never carries a timer role.
 - **Body** (400, 1rem, line-height 1.4): base text; the empty-state body is 0.92rem/500 muted capped at 34ch; hints and notices run 0.82–0.88rem at 500–600.
 - **Label** (800, 0.625rem, line-height 1, letter-spacing 0.1em, uppercase): provenance plate labels. Action labels sit slightly larger: 0.7–0.82rem, 800, 0.05–0.09em uppercase.
 - **Caption** (600, 0.68–0.76rem, tabular): data ages, "Updated" timestamps, the header date, and stop codes (0.7rem, 0.05em tracking).
@@ -210,6 +211,8 @@ A paper-first palette: one ink, two paper tones, two rule greys, three semantic 
 **The Tabular Numerals Rule.** Countdowns, headway windows, route numbers, data ages, stop codes, and the header date all set tabular numerals so a ticking digit never reflows its line.
 
 **The Headway Is Not a Countdown Rule.** A headway row shows its service window at 1.05rem under a ticked plate and never borrows the countdown sizes or the LIVE green. Scheduled and headway answers are visibly a different kind of print from a live one.
+
+**The Last-Known Rule.** Data age is measured from the response's `serverTime`, never fetch time, so a cached service-worker response cannot pass off stale data as fresh. From 10 minutes of age onward a row drops the countdown or headway window for "Last known N min ago" at 0.82rem/700 muted ink, replaces its provenance plate with the unfilled LAST KNOWN plate, and omits the timer role and duplicated row age.
 
 ## Layout
 
@@ -255,6 +258,13 @@ A sticky masthead closed by the heavy ink rule.
 - **Meta:** "KL · Fri 18 Dec" in 0.76rem/600 muted ink with tabular numerals, never wrapped.
 - **Search action:** ink-filled rectangle, paper text, 0.7rem/800 uppercase, 0.09em tracking, padding 6px 11px, 4px radius, 150ms ease-out transition; hover flips to transparent with ink text and a 1.5px inset ink ring.
 
+### Offline notice strip
+A flat printed service notice directly under the masthead while the browser is offline.
+- **Shape:** full column width, paper ground, 1px hairline bottom rule, padding 8px 0; flex row, 8px gap, centre-aligned.
+- **Plate (OFFLINE):** transparent fill, midnight ink text, 1.5px solid ink border, 2px radius, shared label type.
+- **Copy:** "Showing last known arrivals." at 0.78rem/600 muted ink, line-height 1.3.
+- **Behaviour:** appears only when offline/unreachable and disappears on the browser's `online` event; it never replaces the per-row last-known treatment.
+
 ### Stop card
 The printed panel for one pinned stop.
 - **Shape:** sheet fill, 1px hairline border, 14px radius, padding 12px 14px 10px.
@@ -265,8 +275,9 @@ The printed panel for one pinned stop.
 ### Arrival row (signature)
 The world's memorable moment: route block, destination, dotted leader, answer, stamped plate.
 - **Layout:** two-column grid — route block (auto) and text column (minmax(0, 1fr)) — with a 10px gap and 11px vertical padding; 1px hairline divider below, removed on the last row.
-- **Top line:** destination at 0.95rem/600, line-height 1.25, wrapping anywhere; a flexing 2px dotted #8d968f leader (minimum 12px); then the answer — countdown at 1.55rem/800 tabular (2.6rem on the lead row) or headway window at 1.05rem/800 tabular.
-- **Meta line:** the provenance plate followed by the data age (e.g. "42 s old") at 0.68rem/600 muted ink, tabular, 8px gap, 5px top margin.
+- **Top line:** destination at 0.95rem/600, line-height 1.25, wrapping anywhere; a flexing 2px dotted #8d968f leader (minimum 12px); then the answer — countdown at 1.55rem/800 tabular (2.6rem on the lead row), headway window at 1.05rem/800 tabular, or the last-known state at 0.82rem/700 muted ink tabular.
+- **Meta line:** the provenance plate followed by the data age (e.g. "42 s old") at 0.68rem/600 muted ink, tabular, 8px gap, 5px top margin. On last-known rows the plate is replaced by LAST KNOWN and the row age is omitted.
+- **Last-known state:** at 10 minutes of response age or more, the countdown or headway window is replaced by "Last known N min ago" with no timer role, and the provenance plate by an unfilled 1px muted-ink LAST KNOWN plate. Applies to live, scheduled and headway rows alike.
 - **Route block:** 0.95rem/800 tabular route short name centred in a 4px-radius rectangle, padding 4px 7px, min-width 2.7rem, max-width 7.5rem. Background and text come from the feed's route colours when their contrast ratio is at least 4.5:1; otherwise the block prints midnight ink on paper.
 
 ### Provenance plates (signature)
@@ -275,6 +286,7 @@ Small stamped labels in the row margin; form carries the meaning first.
 - **Live (LIVE):** solid Signal Green fill, paper text, 1.5px solid green border.
 - **Scheduled (SCHEDULED):** transparent fill, Timetable Amber text, 1.5px dashed amber border.
 - **Headway (EVERY 6 MIN / HEADWAY):** transparent fill, Headway Slate Blue text, 1.5px solid top and bottom rails only, square corners, a 5px ticked rail on the left made from 2px-on/2px-off repeating stripes, and asymmetric padding 4px 4px 4px 10px.
+- **Last known (LAST KNOWN):** transparent fill, Muted Ink text, 1px solid Muted Ink border, 2px radius, shared label type. The thin solid outline keeps it distinct from the dashed scheduled plate and the filled live plate.
 
 ### Buttons
 Action controls are rectangular, uppercase, heavy, and invert on hover rather than gaining shadow.
@@ -291,10 +303,17 @@ Action controls are rectangular, uppercase, heavy, and invert on hover rather th
 - **Results:** a hairline-divided list (1px #cbcec6 top, between, and bottom) with 12px row padding; stop name at 0.92rem/700 with 0.02em tracking and hover underline; stop code as a muted 0.7rem/600 caption with 0.05em tracking and tabular numerals; a Pin or quiet Unpin button sits on the right.
 - **Hints:** 0.82rem/600 muted ink, 10px vertical padding (e.g. the empty-query hint and "No stops match …").
 
+### About screen
+Short read-only reference at `#/about`, linked from the footer.
+- **Layout:** back link, 1.45rem "About" screen title, then hairline-separated sections (`about-section`: 18px top margin, 14px top padding, 1px rule top; the first has none).
+- **Headings:** 0.82rem/800 uppercase, 0.07em tracking, line-height 1.3.
+- **Body:** 0.9rem/500 midnight ink, line-height 1.45, max 65ch.
+- **Content:** per-feed public-holiday limitation, iOS and Android install steps, offline/last-known explanation, and data attribution.
+
 ### Empty state, notices, and footer
 - **Empty home:** sheet panel with a 1px dashed #8d968f border, 14px radius, padding 24px 18px 22px; title 1.35rem/800 at -0.02em; body 0.92rem/500 muted, max 34ch; primary-link CTA underneath.
 - **Notice (failed search / failed stop):** sheet panel, 1px dashed #8d968f border, 12px radius, padding 16px; title 1rem/800, body 0.88rem/500 muted, Retry button.
-- **Footer:** 1px hairline top rule, muted 0.72rem/500 copy ("Data by data.gov.my, CC BY 4.0") with underlined links that shift to ink on hover.
+- **Footer:** 1px hairline top rule, muted 0.72rem/500 copy ("Data by data.gov.my, CC BY 4.0 · About") with underlined links that shift to ink on hover.
 
 ### Motion
 - State transitions (background, colour, border colour) run 150ms ease-out; active presses translate 1px down; the loading skeleton breathes opacity between 1 and 0.45 over 1.6s ease-in-out. Under `prefers-reduced-motion: reduce`, all animations and transitions collapse to 0.01ms and run once. Text selection inverts to ink on paper.
@@ -310,12 +329,15 @@ Action controls are rectangular, uppercase, heavy, and invert on hover rather th
 - **Do** draw structure with hairlines, the two 2px ink rules, and the dotted leader; keep cards at 14px radius and primary buttons at 6px.
 - **Do** flip filled controls to outlined ink on hover using a 1.5px inset ring, and give every focusable element the 3px Focus Azure outline.
 - **Do** keep touch targets at least 40px tall for row actions, 44px for the primary CTA, 48px for the search input, and 36px for masthead controls.
+- **Do** measure arrival and last-known age from the response's `serverTime` so cached data cannot pass off stale answers as fresh.
+- **Do** demote rows at 10 minutes of age to the unfilled LAST KNOWN plate and "Last known N min ago" with no timer role.
 
 ### Don't:
 - **Don't** add drop shadows, glows, blurred backdrops, or hover lift; the system is flat print.
 - **Don't** introduce a dark scheme, gradients, coloured card fills, or imagery.
 - **Don't** communicate provenance by colour alone, or fill the scheduled plate — it stays dashed and transparent.
 - **Don't** print the countdown type at headway windows or scheduled spans, and don't let a scheduled or headway row borrow the LIVE green.
+- **Don't** let a row older than 10 minutes keep a ticking countdown, a timer role, or its LIVE/SCHEDULED/headway provenance plate.
 - **Don't** round provenance plates into pills or push card radii beyond 14px.
 - **Don't** use pale grey for the answer: muted ink (#4e5a63) is for ages, timestamps, hints, and footer copy only.
 - **Don't** add a second typeface, italics, or an icon font; labels are Overpass uppercase tracked and numbers are tabular.

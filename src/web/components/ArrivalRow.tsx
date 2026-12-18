@@ -1,8 +1,10 @@
 import {
   blockColors,
   formatAge,
+  formatAgo,
   formatCountdown,
   formatHeadway,
+  isLastKnown,
 } from "../format.ts";
 import type { Arrival } from "../types.ts";
 
@@ -14,6 +16,7 @@ interface Props {
 
 export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
   const headway = row.provenance === "scheduled_headway";
+  const lastKnown = isLastKnown(elapsedSec);
   const remaining = Math.max(0, (row.etaSec ?? 0) - elapsedSec);
   const age = row.ageSec === null ? null : Math.max(0, row.ageSec + elapsedSec);
 
@@ -32,7 +35,11 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
         <div className="row-top">
           <span className="headsign">{row.headsign}</span>
           <span className="leader" aria-hidden="true" />
-          {headway ? (
+          {lastKnown ? (
+            <span className="row-last-known">
+              Last known {formatAgo(elapsedSec)}
+            </span>
+          ) : headway ? (
             <span className="row-window">
               {row.windowStart}–{row.windowEnd}
             </span>
@@ -43,8 +50,16 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
           )}
         </div>
         <div className="row-meta">
-          <ProvenancePlate row={row} />
-          {age !== null && <span className="row-age">{formatAge(age)}</span>}
+          {lastKnown ? (
+            <span className="plate plate-last-known">LAST KNOWN</span>
+          ) : (
+            <>
+              <ProvenancePlate row={row} />
+              {age !== null && (
+                <span className="row-age">{formatAge(age)}</span>
+              )}
+            </>
+          )}
         </div>
       </div>
     </article>

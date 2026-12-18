@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Stop Pole mark: paper ground, midnight ink, flat print -->
+  <rect width="512" height="512" fill="#F6F6F2"/>
+
+  <!-- Stop pole and timetable panel -->
+  <g fill="#14212B">
+    <rect x="234" y="260" width="44" height="160" rx="4"/>
+    <rect x="124" y="108" width="264" height="176" rx="14"/>
+  </g>
+
+  <!-- Printed row cut out of the panel: route block, dotted leader, departure plate -->
+  <g fill="#F6F6F2">
+    <rect x="142" y="144" width="82" height="104" rx="6"/>
+    <circle cx="244" cy="196" r="9"/>
+    <circle cx="273" cy="196" r="9"/>
+    <circle cx="302" cy="196" r="9"/>
+    <rect x="322" y="144" width="48" height="104" rx="4"/>
+  </g>
+</svg>

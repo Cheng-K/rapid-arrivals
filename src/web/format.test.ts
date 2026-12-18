@@ -6,6 +6,7 @@ import {
   formatCountdown,
   formatHeaderDate,
   formatHeadway,
+  isLastKnown,
   parseHash,
 } from "./format";
 
@@ -81,14 +82,22 @@ describe("formatHeaderDate", () => {
 });
 
 describe("parseHash", () => {
-  test("routes home, search and stop detail", () => {
+  test("routes home, search, about and stop detail", () => {
     expect(parseHash("")).toEqual({ name: "home" });
     expect(parseHash("#/")).toEqual({ name: "home" });
     expect(parseHash("#/search")).toEqual({ name: "search" });
+    expect(parseHash("#/about")).toEqual({ name: "about" });
     expect(parseHash("#/stop/1005840")).toEqual({
       name: "stop",
       id: "1005840",
     });
     expect(parseHash("#/anything-else")).toEqual({ name: "home" });
+  });
+});
+
+describe("isLastKnown", () => {
+  test("demotes data once it reaches ten minutes of age", () => {
+    expect(isLastKnown(599)).toBe(false);
+    expect(isLastKnown(600)).toBe(true);
   });
 });

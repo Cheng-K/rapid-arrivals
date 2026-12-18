@@ -1,6 +1,6 @@
 ---
 name: my public tracker
-description: A roadside timetable panel for Klang Valley arrivals — sunlight-first paper, midnight ink, and stamped provenance plates.
+description: A roadside timetable panel for Klang Valley arrivals — sunlight-first paper, midnight ink, stamped provenance plates, and last-known demotion.
 colors:
   paper: "#f6f6f2"
   sheet: "#fcfcf8"
@@ -133,6 +133,18 @@ components:
     textColor: "{colors.paper}"
     rounded: "{rounded.control}"
     padding: "4px 7px"
+  plate-last-known:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.label}"
+    rounded: "{rounded.plate}"
+    padding: "4px 6px"
+  plate-offline:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.plate}"
+    padding: "4px 6px"
 ---
 
 # Design System: my public tracker
@@ -150,6 +162,8 @@ Rules:
 - The Paper-First Rule. The ground is paper and the reading surface is sheet; there is no dark scheme, no coloured card fill, no gradient.
 - The Lead Countdown Rule. Only the first row of the first pinned card gets the 2.6rem display countdown; every other countdown is 1.55rem, and headway windows step down again to 1.05rem.
 - The Tabular Numerals Rule. Countdowns, headway windows, route numbers, data ages, stop codes, and the header date all set tabular numerals so a ticking digit never reflows its line.
+- The Last-Known Rule. Age comes from response `serverTime`; at 10 minutes a row drops its countdown or window for "Last known N min ago", replaces its provenance plate with the unfilled muted-ink LAST KNOWN plate, and omits the timer role and duplicate row age.
+- The Offline Notice Rule. While offline or unreachable on the arrivals screens, a thin printed strip under the masthead carries an ink-outline OFFLINE plate and "Showing last known arrivals."; search and about never claim arrivals.
 - (+6 more)
 Don't:
 - Don't add drop shadows, glows, blurred backdrops, or hover lift; the system is flat print.
@@ -160,4 +174,5 @@ Don't:
 - Don't use pale grey for the answer: muted ink (#4e5a63) is for ages, timestamps, hints, and footer copy only.
 - Don't add a second typeface, italics, or an icon font; labels are Overpass uppercase tracked and numbers are tabular.
 - Don't turn the centred 34rem column into a multi-column dashboard on wide screens.
+- Don't let a row older than 10 minutes keep a ticking countdown, timer role, or provenance plate; don't show the arrivals offline strip on search or about.
 Full: .impeccable/design-full.md (read a section when you need its detail)
