@@ -311,6 +311,24 @@ glance. This is a deliberate step, not a formality — the whole product promise
 - Add and remove favourites works and survives a reload.
 - Attribution is visible.
 
+**Status 2026-12-18: front-end MVP built; Phase 2 accuracy gate still open.**
+
+Landed in `src/web`: Vite + React 19 + TypeScript + Tailwind 4 scaffold, Overpass
+self-hosted, hash routing across favourites home (stop cards with inline
+arrivals), search and stop detail; TanStack Query arrivals with 30 s polling
+paused while hidden; `localStorage` favourites behind a React context; countdown
+that ticks locally from the fetched `etaSec` snapshot; provenance plates and
+route-colour contrast fallback; attribution footer. Design gate satisfied via
+the impeccable flow: the Stop Pole brief is committed at
+`.impeccable/surfaces/src-web.md`, the finish review returned `ship` on its fix
+round, and `DESIGN.md` plus `.impeccable/design.json` record the built system.
+"Near me" was dropped by the locked v1 search-only decision. The Hono server
+does not serve `dist/` yet — dev runs two processes (`npm run dev` and
+`npm run dev:web`); production serving stays in Phase 6. Verified 2026-12-18:
+107 tests passing (25 new web tests covering every listed Phase 3 test),
+`tsc --noEmit`, ESLint, `vite build`, and 360×640 / 390×844 / 1280×900 captures
+with zero horizontal overflow.
+
 ---
 
 ## Phase 4 — PWA and offline

@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T07:52:49.000Z",
+  "title": "Design System: my public tracker",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Sunlight Paper",
+        "canonical": "oklch(97.2% 0.005 106.5)",
+        "tonalRamp": ["oklch(15% 0.002 106.5)", "oklch(26% 0.003 106.5)", "oklch(37% 0.004 106.5)", "oklch(48% 0.005 106.5)", "oklch(59% 0.005 106.5)", "oklch(70% 0.004 106.5)", "oklch(82% 0.003 106.5)", "oklch(94% 0.001 106.5)"]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Card Sheet",
+        "canonical": "oklch(99.0% 0.005 106.5)",
+        "tonalRamp": ["oklch(15% 0.002 106.5)", "oklch(26% 0.003 106.5)", "oklch(37% 0.004 106.5)", "oklch(48% 0.005 106.5)", "oklch(59% 0.005 106.5)", "oklch(70% 0.004 106.5)", "oklch(82% 0.003 106.5)", "oklch(94% 0.001 106.5)"]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Midnight Ink",
+        "canonical": "oklch(24.1% 0.026 242.3)",
+        "tonalRamp": ["oklch(15% 0.008 242.3)", "oklch(26% 0.014 242.3)", "oklch(37% 0.021 242.3)", "oklch(48% 0.026 242.3)", "oklch(59% 0.026 242.3)", "oklch(70% 0.022 242.3)", "oklch(82% 0.014 242.3)", "oklch(94% 0.007 242.3)"]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate Ink",
+        "canonical": "oklch(46.1% 0.021 240.4)",
+        "tonalRamp": ["oklch(15% 0.007 240.4)", "oklch(26% 0.012 240.4)", "oklch(37% 0.017 240.4)", "oklch(48% 0.021 240.4)", "oklch(59% 0.021 240.4)", "oklch(70% 0.018 240.4)", "oklch(82% 0.012 240.4)", "oklch(94% 0.006 240.4)"]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "oklch(84.7% 0.011 123.5)",
+        "tonalRamp": ["oklch(15% 0.004 123.5)", "oklch(26% 0.006 123.5)", "oklch(37% 0.009 123.5)", "oklch(48% 0.011 123.5)", "oklch(59% 0.011 123.5)", "oklch(70% 0.009 123.5)", "oklch(82% 0.006 123.5)", "oklch(94% 0.003 123.5)"]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "oklch(66.4% 0.015 152.5)",
+        "tonalRamp": ["oklch(15% 0.005 152.5)", "oklch(26% 0.008 152.5)", "oklch(37% 0.012 152.5)", "oklch(48% 0.015 152.5)", "oklch(59% 0.015 152.5)", "oklch(70% 0.013 152.5)", "oklch(82% 0.008 152.5)", "oklch(94% 0.004 152.5)"]
+      },
+      "live": {
+        "role": "secondary",
+        "displayName": "Signal Green",
+        "canonical": "oklch(46.9% 0.097 163.5)",
+        "tonalRamp": ["oklch(15% 0.031 163.5)", "oklch(26% 0.053 163.5)", "oklch(37% 0.078 163.5)", "oklch(48% 0.097 163.5)", "oklch(59% 0.097 163.5)", "oklch(70% 0.082 163.5)", "oklch(82% 0.053 163.5)", "oklch(94% 0.027 163.5)"]
+      },
+      "scheduled": {
+        "role": "secondary",
+        "displayName": "Timetable Amber",
+        "canonical": "oklch(47.9% 0.110 58.6)",
+        "tonalRamp": ["oklch(15% 0.035 58.6)", "oklch(26% 0.061 58.6)", "oklch(37% 0.088 58.6)", "oklch(48% 0.110 58.6)", "oklch(59% 0.110 58.6)", "oklch(70% 0.093 58.6)", "oklch(82% 0.061 58.6)", "oklch(94% 0.031 58.6)"]
+      },
+      "headway": {
+        "role": "secondary",
+        "displayName": "Headway Slate Blue",
+        "canonical": "oklch(41.4% 0.070 241.1)",
+        "tonalRamp": ["oklch(15% 0.022 241.1)", "oklch(26% 0.039 241.1)", "oklch(37% 0.056 241.1)", "oklch(48% 0.070 241.1)", "oklch(59% 0.070 241.1)", "oklch(70% 0.060 241.1)", "oklch(82% 0.039 241.1)", "oklch(94% 0.020 241.1)"]
+      },
+      "focus": {
+        "role": "tertiary",
+        "displayName": "Focus Azure",
+        "canonical": "oklch(46.6% 0.105 242.3)",
+        "tonalRamp": ["oklch(15% 0.034 242.3)", "oklch(26% 0.058 242.3)", "oklch(37% 0.084 242.3)", "oklch(48% 0.105 242.3)", "oklch(59% 0.105 242.3)", "oklch(70% 0.089 242.3)", "oklch(82% 0.058 242.3)", "oklch(94% 0.029 242.3)"]
+      },
+      "placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder Slate",
+        "canonical": "oklch(54.9% 0.014 164.4)",
+        "tonalRamp": ["oklch(15% 0.004 164.4)", "oklch(26% 0.008 164.4)", "oklch(37% 0.011 164.4)", "oklch(48% 0.014 164.4)", "oklch(59% 0.014 164.4)", "oklch(70% 0.012 164.4)", "oklch(82% 0.008 164.4)", "oklch(94% 0.004 164.4)"]
+      },
+      "skeleton": {
+        "role": "neutral",
+        "displayName": "Skeleton Mist",
+        "canonical": "oklch(91.2% 0.011 118.0)",
+        "tonalRamp": ["oklch(15% 0.004 118)", "oklch(26% 0.006 118)", "oklch(37% 0.009 118)", "oklch(48% 0.011 118)", "oklch(59% 0.011 118)", "oklch(70% 0.009 118)", "oklch(82% 0.006 118)", "oklch(94% 0.003 118)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Lead Countdown",
+        "purpose": "The first row of the first pinned card only; the loudest number on the screen."
+      },
+      "countdown": {
+        "displayName": "Countdown",
+        "purpose": "Every other arrival countdown in cards and on stop detail."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen titles and the empty-home heading."
+      },
+      "title": {
+        "displayName": "Stop Title",
+        "purpose": "Uppercase stop names on cards and stop detail; the brand lockup shares the weight at 1.05rem / -0.015em."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base text and supporting copy."
+      },
+      "button": {
+        "displayName": "Action Label",
+        "purpose": "Uppercase labels on buttons and links."
+      },
+      "label": {
+        "displayName": "Plate Label",
+        "purpose": "Provenance plate stamps in the row margin."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Data ages, timestamps, stop codes, and the masthead date."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hover-inset-ring",
+        "value": "inset 0 0 0 1.5px #14212b",
+        "purpose": "Hover outline that replaces the filled background of ink-filled actions (primary link, masthead search); a state cue, never elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms ease-out",
+        "purpose": "Background, colour, and border transitions on buttons and links."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px)",
+        "purpose": "Active press nudge on buttons."
+      },
+      {
+        "name": "skeleton-breathe",
+        "value": "1.6s ease-in-out infinite",
+        "purpose": "Opacity pulse (1 to 0.45) on loading skeleton bars."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Collapses all animations and transitions to a single instant frame under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "359px",
+        "purpose": "Lead countdown drops from 2.6rem to 2.25rem and arrival-row gap tightens from 10px to 8px."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled action for Pin and Retry; 40px minimum height, 6px radius.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Pin</button>",
+      "css": ".ds-btn-primary { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 4.75rem; min-height: 40px; padding: 8px 14px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border: 1px solid var(--color-ink, #14212b); border-radius: 6px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.4; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-btn-primary:hover { background: transparent; color: var(--color-ink, #14212b); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Outlined secondary action for Unpin on search results and stop detail; fills ink on hover.",
+      "html": "<button class=\"ds-btn-quiet\" type=\"button\">Unpin</button>",
+      "css": ".ds-btn-quiet { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 4.75rem; min-height: 40px; padding: 8px 14px; background: transparent; color: var(--color-ink, #14212b); border: 1px solid var(--color-rule-strong, #8d968f); border-radius: 6px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.4; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-btn-quiet:hover { background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border-color: var(--color-ink, #14212b); } .ds-btn-quiet:active { transform: translateY(1px); } .ds-btn-quiet:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Button",
+      "kind": "button",
+      "refersTo": "text-button",
+      "description": "Compact 4px-radius Unpin action that lives in a stop card header.",
+      "html": "<button class=\"ds-btn-text\" type=\"button\">Unpin</button>",
+      "css": ".ds-btn-text { appearance: none; min-height: 40px; padding: 6px 10px; background: transparent; color: var(--color-ink, #14212b); border: 1px solid var(--color-rule-strong, #8d968f); border-radius: 4px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; line-height: 1.4; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-btn-text:hover { background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border-color: var(--color-ink, #14212b); } .ds-btn-text:active { transform: translateY(1px); } .ds-btn-text:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Header Strip",
+      "kind": "nav",
+      "refersTo": "header-search",
+      "description": "Sticky masthead: lowercase brand, KL date, SEARCH link, closed by a 2px ink rule.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-brand\" href=\"#\">my public tracker</a><div class=\"ds-header-end\"><span class=\"ds-header-date\">KL · Fri 18 Dec</span><a class=\"ds-header-search\" href=\"#\">Search</a></div></header>",
+      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0 9px; background: var(--color-paper, #f6f6f2); border-bottom: 2px solid var(--color-ink, #14212b); font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); } .ds-brand { display: inline-flex; align-items: center; min-height: 36px; color: var(--color-ink, #14212b); font-size: 1.05rem; font-weight: 800; letter-spacing: -0.015em; text-decoration: none; white-space: nowrap; } .ds-brand:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } .ds-brand:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; } .ds-header-end { display: flex; align-items: center; gap: 10px; } .ds-header-date { color: var(--color-ink-muted, #4e5a63); font-size: 0.76rem; font-weight: 600; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-header-search { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 11px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border-radius: 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.09em; text-decoration: none; text-transform: uppercase; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-header-search:hover { background: transparent; color: var(--color-ink, #14212b); box-shadow: inset 0 0 0 1.5px var(--color-ink, #14212b); } .ds-header-search:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Stop Card",
+      "kind": "card",
+      "refersTo": "stop-card",
+      "description": "Sheet panel for one pinned stop: uppercase stop title, age, Unpin, 2px ink rule, then arrival rows.",
+      "html": "<section class=\"ds-stop-card\"><header class=\"ds-card-header\"><h2 class=\"ds-card-title\">STESEN BRT SETIA JAYA</h2><div class=\"ds-card-tools\"><span class=\"ds-card-age\">Updated just now</span><button class=\"ds-card-unpin\" type=\"button\">Unpin</button></div></header><div class=\"ds-card-row\"><span class=\"ds-card-route\">SUNWAY LINE</span><div class=\"ds-card-main\"><div class=\"ds-card-top\"><span class=\"ds-card-headsign\">USJ 7</span><span class=\"ds-card-leader\"></span><span class=\"ds-card-countdown\">3 min</span></div><div class=\"ds-card-meta\"><span class=\"ds-card-plate\">LIVE</span><span class=\"ds-card-rowage\">42 s old</span></div></div></div></section>",
+      "css": ".ds-stop-card { padding: 12px 14px 10px; background: var(--color-sheet, #fcfcf8); color: var(--color-ink, #14212b); border: 1px solid var(--color-rule, #cbcec6); border-radius: var(--radius-card, 14px); font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); } .ds-card-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding-bottom: 8px; border-bottom: 2px solid var(--color-ink, #14212b); } .ds-card-title { flex: 1 1 55%; min-width: 0; margin: 0; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.07em; line-height: 1.3; text-transform: uppercase; } .ds-card-tools { display: flex; align-items: center; gap: 8px; flex: none; } .ds-card-age { color: var(--color-ink-muted, #4e5a63); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-card-unpin { appearance: none; min-height: 40px; padding: 6px 10px; background: transparent; color: var(--color-ink, #14212b); border: 1px solid var(--color-rule-strong, #8d968f); border-radius: 4px; font: inherit; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-card-unpin:hover { background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border-color: var(--color-ink, #14212b); } .ds-card-unpin:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; } .ds-card-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 11px 0 4px; } .ds-card-route { display: inline-flex; align-items: center; justify-content: center; align-self: start; min-width: 2.7rem; max-width: 7.5rem; margin-top: 2px; padding: 4px 7px; border-radius: 4px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; text-align: center; } .ds-card-main { min-width: 0; } .ds-card-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; } .ds-card-headsign { flex: 0 1 auto; min-width: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.25; } .ds-card-leader { flex: 1 1 12px; min-width: 12px; align-self: center; border-bottom: 2px dotted var(--color-rule-strong, #8d968f); } .ds-card-countdown { flex: none; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; } .ds-card-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; } .ds-card-plate { display: inline-flex; align-items: center; padding: 4px 6px; border-radius: 2px; background: var(--color-live, #0b6b4b); color: var(--color-paper, #f6f6f2); border: 1.5px solid var(--color-live, #0b6b4b); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1; white-space: nowrap; } .ds-card-rowage { color: var(--color-ink-muted, #4e5a63); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: nowrap; }"
+    },
+    {
+      "name": "Arrival Row (Lead)",
+      "kind": "custom",
+      "refersTo": "route-block",
+      "description": "Signature row: route block, destination, dotted leader, 2.6rem lead countdown, provenance plate, data age.",
+      "html": "<article class=\"ds-arrival-row\"><span class=\"ds-route-block\">SUNWAY LINE</span><div class=\"ds-row-main\"><div class=\"ds-row-top\"><span class=\"ds-headsign\">USJ 7</span><span class=\"ds-leader\"></span><span class=\"ds-countdown\">3 min</span></div><div class=\"ds-row-meta\"><span class=\"ds-plate ds-plate-live\">LIVE</span><span class=\"ds-row-age\">42 s old</span></div></div></article>",
+      "css": ".ds-arrival-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 11px 0 4px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); color: var(--color-ink, #14212b); } .ds-route-block { display: inline-flex; align-items: center; justify-content: center; align-self: start; min-width: 2.7rem; max-width: 7.5rem; margin-top: 2px; padding: 4px 7px; border-radius: 4px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; text-align: center; } .ds-row-main { min-width: 0; } .ds-row-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; } .ds-headsign { flex: 0 1 auto; min-width: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.25; } .ds-leader { flex: 1 1 12px; min-width: 12px; align-self: center; border-bottom: 2px dotted var(--color-rule-strong, #8d968f); } .ds-countdown { flex: none; font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; } .ds-row-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; } .ds-plate { display: inline-flex; align-items: center; padding: 4px 6px; border-radius: 2px; font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1; white-space: nowrap; } .ds-plate-live { background: var(--color-live, #0b6b4b); color: var(--color-paper, #f6f6f2); border: 1.5px solid var(--color-live, #0b6b4b); } .ds-row-age { color: var(--color-ink-muted, #4e5a63); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: nowrap; }"
+    },
+    {
+      "name": "Provenance Plates",
+      "kind": "chip",
+      "refersTo": "stop-card",
+      "description": "Shape-first stamps: solid green LIVE, dashed amber SCHEDULED, ticked slate-blue headway.",
+      "html": "<div class=\"ds-plates\"><span class=\"ds-plate ds-plate-live\">LIVE</span><span class=\"ds-plate ds-plate-scheduled\">SCHEDULED</span><span class=\"ds-plate ds-plate-headway\">EVERY 6 MIN</span></div>",
+      "css": ".ds-plates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); } .ds-plate { display: inline-flex; align-items: center; padding: 4px 6px; border-radius: 2px; font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1; white-space: nowrap; } .ds-plate-live { background: var(--color-live, #0b6b4b); color: var(--color-paper, #f6f6f2); border: 1.5px solid var(--color-live, #0b6b4b); } .ds-plate-scheduled { background: transparent; color: var(--color-scheduled, #8a4b08); border: 1.5px dashed var(--color-scheduled, #8a4b08); } .ds-plate-headway { position: relative; padding: 4px 4px 4px 10px; color: var(--color-headway, #24506e); border-top: 1.5px solid var(--color-headway, #24506e); border-bottom: 1.5px solid var(--color-headway, #24506e); border-radius: 0; } .ds-plate-headway::before { content: \"\"; position: absolute; top: 2px; bottom: 2px; left: 0; width: 5px; background-image: repeating-linear-gradient(180deg, var(--color-headway, #24506e) 0 2px, transparent 2px 4px); }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "field-input",
+      "description": "48px sheet-filled search input with 8px radius and a 3px focus outline.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Stop name or code\" aria-label=\"Search stops\" />",
+      "css": ".ds-input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 9px 12px; background: var(--color-sheet, #fcfcf8); color: var(--color-ink, #14212b); caret-color: var(--color-ink, #14212b); border: 1.5px solid var(--color-rule-strong, #8d968f); border-radius: 8px; font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); font-size: 1.05rem; font-weight: 600; } .ds-input::placeholder { color: #6a746f; opacity: 1; } .ds-input:focus { border-color: var(--color-ink, #14212b); outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 1px; }"
+    },
+    {
+      "name": "Search Result Row",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Hairline-divided result: stop name, stop code caption, Pin button on the right.",
+      "html": "<div class=\"ds-result\"><div class=\"ds-result-text\"><a class=\"ds-result-name\" href=\"#\">STESEN BRT SETIA JAYA</a><span class=\"ds-result-code\">PJ785</span></div><button class=\"ds-result-pin\" type=\"button\">Pin</button></div>",
+      "css": ".ds-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-rule, #cbcec6); border-bottom: 1px solid var(--color-rule, #cbcec6); font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); color: var(--color-ink, #14212b); } .ds-result-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .ds-result-name { color: var(--color-ink, #14212b); font-size: 0.92rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; } .ds-result-name:hover { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; } .ds-result-name:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; } .ds-result-code { color: var(--color-ink-muted, #4e5a63); font-size: 0.7rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; } .ds-result-pin { appearance: none; min-width: 4.75rem; min-height: 40px; padding: 8px 14px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border: 1px solid var(--color-ink, #14212b); border-radius: 6px; font: inherit; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-result-pin:hover { background: transparent; color: var(--color-ink, #14212b); } .ds-result-pin:active { transform: translateY(1px); } .ds-result-pin:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Empty State Panel",
+      "kind": "card",
+      "refersTo": "link-primary",
+      "description": "Dashed sheet panel with a headline, 34ch body, and ink-filled Search stops CTA.",
+      "html": "<section class=\"ds-empty\"><h2 class=\"ds-empty-title\">No stops pinned yet.</h2><p class=\"ds-empty-body\">Pin the stops you wait at and their next arrivals show here.</p><a class=\"ds-primary-link\" href=\"#\">Search stops</a></section>",
+      "css": ".ds-empty { padding: 24px 18px 22px; background: var(--color-sheet, #fcfcf8); color: var(--color-ink, #14212b); border: 1px dashed var(--color-rule-strong, #8d968f); border-radius: var(--radius-card, 14px); font-family: var(--font-sans, \"Overpass\", system-ui, -apple-system, \"Segoe UI\", sans-serif); } .ds-empty-title { margin: 0 0 6px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; } .ds-empty-body { max-width: 34ch; margin: 0 0 16px; color: var(--color-ink-muted, #4e5a63); font-size: 0.92rem; font-weight: 500; line-height: 1.4; } .ds-primary-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; background: var(--color-ink, #14212b); color: var(--color-paper, #f6f6f2); border-radius: 6px; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-primary-link:hover { background: transparent; color: var(--color-ink, #14212b); box-shadow: inset 0 0 0 1.5px var(--color-ink, #14212b); } .ds-primary-link:focus-visible { outline: 3px solid var(--color-focus, #0f5f8f); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Stop Pole",
+    "overview": "The interface is a roadside timetable panel printed on sunlit paper, not a map or a dashboard. A rider at arm's length in equatorial daylight should read which stop, which route, how long, and whether the number is live without tapping or squinting. The world is built from a warm paper ground (#f6f6f2), midnight ink (#14212b), hairline rules, dotted leaders, heavy tabular numerals, and stamped provenance plates in the row margin. Everything sits flat on the page like ink on card stock.\n\nThe signature is the arrival row: a route-colour block, a destination, a dotted leader, a large countdown, and a stamped plate whose shape carries the provenance before its colour does — solid for live, dashed for scheduled, ticked rails for a headway window. Live answers are visibly a different kind of print from scheduled or headway answers, so a timetable never masquerades as a prediction. Route colours come from the feed and are contrast-checked before they print; anything illegible falls back to ink on paper.\n\nDensity is deliberate and glance-first: one centred column, a sticky masthead, and stacked cards with generous row rhythm. Type does the loud work: one lead countdown at 2.6rem, every other countdown at 1.55rem, uppercase stop headings, and small tracked labels. There is no dark mode, no imagery, no icon set, and no shadow.",
+    "keyCharacteristics": [
+      "Sunlight-first paper ground (#f6f6f2) with near-white sheet cards (#fcfcf8) and midnight ink text (#14212b).",
+      "Shape-first provenance plates: solid = live, dashed = scheduled, ticked = headway; hue only reinforces.",
+      "One loudest number per screen: the first row of the first pinned card at 2.6rem; all other countdowns at 1.55rem.",
+      "One family — self-hosted Overpass 400–800 — with weight and scale doing all hierarchy.",
+      "Flat printed panels: hairline rules, two heavy ink rules, dotted leaders, zero drop shadows.",
+      "4.5:1 contrast gate on feed-supplied route colours with an ink-on-paper fallback."
+    ],
+    "rules": [
+      {
+        "name": "The Shape-Before-Hue Rule",
+        "body": "Provenance is readable in greyscale: solid filled plate = live, dashed outline plate = scheduled, ticked rails = headway. Colour only reinforces the form; never communicate provenance by hue alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrasted Feed Colour Rule",
+        "body": "Route blocks print the feed's own route and text colours only when the pair clears 4.5:1; anything short of that falls back to midnight ink on paper. Never lower the threshold to keep a route's brand colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paper-First Rule",
+        "body": "The ground is paper and the reading surface is sheet; there is no dark scheme, no coloured card fill, no gradient. Answer text is ink; muted ink is reserved for ages, timestamps, and hints.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lead Countdown Rule",
+        "body": "Only the first row of the first pinned card gets the 2.6rem display countdown; every other countdown is 1.55rem, and headway windows step down again to 1.05rem. There is exactly one loudest number on the screen.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numerals Rule",
+        "body": "Countdowns, headway windows, route numbers, data ages, stop codes, and the header date all set tabular numerals so a ticking digit never reflows its line.",
+        "section": "typography"
+      },
+      {
+        "name": "The Headway Is Not a Countdown Rule",
+        "body": "A headway row shows its service window at 1.05rem under a ticked plate and never borrows the countdown sizes or the LIVE green. Scheduled and headway answers are visibly a different kind of print from a live one.",
+        "section": "typography"
+      },
+      {
+        "name": "The One-Column Rule",
+        "body": "Every screen is one centred column capped at 34rem. Wider viewports get more paper around the column, not another column.",
+        "section": "layout"
+      },
+      {
+        "name": "The Sticky Masthead Rule",
+        "body": "The header strip stays pinned with its 2px ink rule; the stop name is the first thing that scrolls away.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-Panel Rule",
+        "body": "Surfaces are flat at rest and on hover. No drop shadows, no glow, no translate-on-hover lift; the sole inset ring is the hover outline of filled actions.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Stamped Plate Rule",
+        "body": "Provenance plates keep near-hard corners (2px; 0 for headway) and 1.5px borders so they read as stamped ink. Never round a plate into a pill or give it a soft fill.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Two-Heavy-Rules Rule",
+        "body": "Only the masthead underline and each card's header rule carry 2px midnight ink; every other separator is a 1px hairline or a dotted leader. Heavier rules would compete with the numerals.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep the paper ground (#f6f6f2) and sheet cards (#fcfcf8) as the only surface tones, with ink (#14212b) for every answer.",
+      "Do stamp provenance with form first: solid plate for LIVE, dashed outline for SCHEDULED, ticked rails for headway; pair it with the matching semantic ink.",
+      "Do keep the 4.5:1 contrast gate on feed-supplied route colours and fall back to ink on paper when it fails.",
+      "Do reserve the 2.6rem display countdown for the first row of the first pinned card; step every other countdown to 1.55rem and headway windows to 1.05rem.",
+      "Do set tabular numerals on every countdown, window, age, code, and date.",
+      "Do draw structure with hairlines, the two 2px ink rules, and the dotted leader; keep cards at 14px radius and primary buttons at 6px.",
+      "Do flip filled controls to outlined ink on hover using a 1.5px inset ring, and give every focusable element the 3px Focus Azure outline.",
+      "Do keep touch targets at least 40px tall for row actions, 44px for the primary CTA, 48px for the search input, and 36px for masthead controls."
+    ],
+    "donts": [
+      "Don't add drop shadows, glows, blurred backdrops, or hover lift; the system is flat print.",
+      "Don't introduce a dark scheme, gradients, coloured card fills, or imagery.",
+      "Don't communicate provenance by colour alone, or fill the scheduled plate — it stays dashed and transparent.",
+      "Don't print the countdown type at headway windows or scheduled spans, and don't let a scheduled or headway row borrow the LIVE green.",
+      "Don't round provenance plates into pills or push card radii beyond 14px.",
+      "Don't use pale grey for the answer: muted ink (#4e5a63) is for ages, timestamps, hints, and footer copy only.",
+      "Don't add a second typeface, italics, or an icon font; labels are Overpass uppercase tracked and numbers are tabular.",
+      "Don't turn the centred 34rem column into a multi-column dashboard on wide screens."
+    ]
+  }
+}

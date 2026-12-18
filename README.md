@@ -3,9 +3,11 @@
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.
 
-> **Status: planning only.** No application code has been written yet. This
-> repository currently contains the requirements and implementation plan. See
-> [docs/PLAN.md](docs/PLAN.md) for the build order and
+> **Status: backend and front-end MVP implemented; accuracy gates open.**
+> Phases 0–3 are in place; the Phase 0 and Phase 2 measured-accuracy gates are
+> still open, and the Phase 1 import wiring is deferred to Phase 6. See
+> [docs/PLAN.md](docs/PLAN.md) for the build order and current status,
+> [DESIGN.md](DESIGN.md) for the visual system, and
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified API evidence
 > behind it.
 
@@ -144,20 +146,25 @@ program talking to it over HTTP. Its source is not vendored into this repository
 
 ## Development
 
-Not yet runnable. Once Phase 0 of the plan lands, this section will carry the
-actual commands. The intended shape:
+Requires Node 24 and a merged GTFS archive at `.deploy/gtfs.zip` (produced by
+`npm run merge`; the TransitClock stack is optional for the API — without it
+arrivals fall back to schedules and headways).
 
 ```
-./quickstart.sh      # bring up TransitClock against one feed (from its own repo)
-npm run dev          # front end + our API with hot reload
+npm run dev          # API server on :3000
+npm run dev:web      # Vite front end on :5173, proxying /api to :3000
 npm run merge        # download both GTFS archives, normalise, write one merged zip
 npm run capture      # record real upstream responses into test/fixtures/
-npm test             # Vitest
+npm test             # Vitest (server, shared and web)
+npm run typecheck
+npm run lint
+npm run build        # production front-end bundle in dist/
 ```
 
 Work is test-driven throughout: the failing test is written before the
-implementation for every unit. Phase 0 of the plan is a **gate**: TransitClock's
-prediction accuracy is measured against real buses before any front end is built.
+implementation for every unit. Phases 0 and 2 are **gates**: TransitClock's
+prediction accuracy must still be measured against real buses (see
+`docs/SPIKE.md`).
 
 ## Project documents
 
@@ -166,7 +173,7 @@ prediction accuracy is measured against real buses before any front end is built
 | [PRODUCT.md](PRODUCT.md) | Durable product truth: users, purpose, positioning, constraints, principles |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Verified API evidence, schema variance between feeds, chosen architecture and why, merge contract, TransitClock integration, data-quality rules, testing strategy, and the superseded in-house ETA engine as Plan B |
 | [docs/PLAN.md](docs/PLAN.md) | Phased implementation plan with acceptance criteria, prerequisites, out-of-scope list, risks |
-| `DESIGN.md` | *Not yet written.* The visual world, established via the impeccable `new-work` flow before any UI code in Phase 3 |
+| [DESIGN.md](DESIGN.md) | Built visual system for the Stop Pole world: tokens, typography, layout, components, do's and don'ts |
 
 ## Attribution
 
