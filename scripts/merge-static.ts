@@ -4,7 +4,7 @@ import { parseTable } from "../src/shared/gtfs/csv.ts";
 import { mergeFeeds, type FeedTables } from "../src/shared/gtfs/normalise.ts";
 import { publishZip } from "../src/shared/gtfs/publish.ts";
 import { readZipEntries } from "../src/shared/gtfs/zip.ts";
-import { staticUrl } from "../src/shared/upstream.ts";
+import { fetchUpstreamBytes, staticUrl } from "../src/shared/upstream.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "test", "fixtures", "static");
 
@@ -33,25 +33,39 @@ const out = resolve(
 );
 const download = args.includes("--download");
 
-async function load(feed: (typeof FEEDS)[number]): Promise<FeedTables> {
-  const bytes = download
-    ? await downloadZip(feed.category)
-    : await readFile(join(FIXTURES, feed.zip));
-  const entries = readZipEntries(bytes);
-  const tables = Object.fromEntries(
-    Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
-  );
+function withFeedContext(feedName: string, error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes(feedName)) return error;
 
-  return { name: feed.name, agencyId: feed.agencyId, tables };
+  return new Error(`${feedName}: ${message}`, { cause: error });
+}
+
+async function load(feed: (typeof FEEDS)[number]): Promise<FeedTables> {
+  try {
+    const bytes = download
+      ? await downloadZip(feed.category)
+      : await readFile(join(FIXTURES, feed.zip));
+    const entries = readZipEntries(bytes);
+    const tables = Object.fromEntries(
+      Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
+    );
+
+    return { name: feed.name, agencyId: feed.agencyId, tables };
+  } catch (error) {
+    throw withFeedContext(feed.name, error);
+  }
 }
 
 async function downloadZip(category: string): Promise<Uint8Array> {
-  const response = await fetch(staticUrl(category));
-  if (!response.ok) {
-    throw new Error(`${category}: HTTP ${response.status}`);
+  let bytes: Uint8Array;
+  try {
+    bytes = await fetchUpstreamBytes(staticUrl(category), {
+      timeoutMs: 30_000,
+    });
+  } catch (error) {
+    throw withFeedContext(category, error);
   }
 
-  const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength === 0) {
     throw new Error(`${category}: empty response body`);
   }
