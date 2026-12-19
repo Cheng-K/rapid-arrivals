@@ -7,6 +7,7 @@ import {
   sanitiseReports,
   type DropCounts,
 } from "../shared/realtime/sanitise.ts";
+import type { Logger } from "./log.ts";
 
 export interface FeedConfig {
   name: string;
@@ -22,6 +23,8 @@ export interface FeedStatus {
   accepted: number;
   dropped: DropCounts;
   stale: boolean;
+  rateLimited: number;
+  backoffUntil: number | null;
 }
 
 export interface PollerDeps {
@@ -30,6 +33,7 @@ export interface PollerDeps {
   now: () => number;
   gate: { isActive: () => boolean };
   governor: { tryTake: () => boolean };
+  logger?: Logger;
 }
 
 export interface Poller {
@@ -53,6 +57,7 @@ export function createPoller(deps: PollerDeps): Poller {
     feed,
     headerTimestamp: null as number | null,
     reports: [] as VehicleReport[],
+    consecutive429: 0,
     status: {
       name: feed.name,
       lastPollAt: null,
@@ -62,6 +67,8 @@ export function createPoller(deps: PollerDeps): Poller {
       accepted: 0,
       dropped: emptyDrops(),
       stale: false,
+      rateLimited: 0,
+      backoffUntil: null,
     } as FeedStatus,
   }));
   const summary = { gateSkips: 0, governorSkips: 0 };
@@ -74,14 +81,21 @@ export function createPoller(deps: PollerDeps): Poller {
       }
 
       for (const state of states) {
+        const polledAt = deps.now();
+        if (state.status.backoffUntil !== null) {
+          if (polledAt < state.status.backoffUntil) continue;
+          state.status = { ...state.status, backoffUntil: null };
+        }
         if (!deps.governor.tryTake()) {
           // Never issue a request expected to 429; keep serving the cache.
           summary.governorSkips += 1;
           state.status.stale = true;
+          deps.logger?.warn("feed poll skipped", {
+            feed: state.feed.name,
+            reason: "governor",
+          });
           continue;
         }
-
-        const polledAt = deps.now();
 
         try {
           const decoded = decodeFeed(
@@ -95,6 +109,7 @@ export function createPoller(deps: PollerDeps): Poller {
 
           state.reports = reports;
           state.headerTimestamp = decoded.headerTimestamp;
+          state.consecutive429 = 0;
           state.status = {
             name: state.feed.name,
             lastPollAt: polledAt,
@@ -104,15 +119,59 @@ export function createPoller(deps: PollerDeps): Poller {
             accepted: reports.length,
             dropped,
             stale: false,
+            rateLimited: state.status.rateLimited,
+            backoffUntil: null,
           };
+          deps.logger?.info("feed polled", {
+            feed: state.feed.name,
+            entities: decoded.reports.length,
+            accepted: reports.length,
+            dropped,
+          });
         } catch (error) {
           // One feed failing must not remove the other's vehicles.
+          const message =
+            error instanceof Error ? error.message : String(error);
+          const errorStatus = (error as { status?: unknown } | null)?.status;
+
+          if (errorStatus === 429) {
+            state.consecutive429 += 1;
+            const retryAfter = (error as { retryAfterSeconds?: unknown })
+              .retryAfterSeconds;
+            const backoffSec =
+              typeof retryAfter === "number"
+                ? retryAfter
+                : Math.min(60 * 2 ** (state.consecutive429 - 1), 300);
+
+            state.status = {
+              ...state.status,
+              lastPollAt: polledAt,
+              lastError: message,
+              stale: true,
+              rateLimited: state.status.rateLimited + 1,
+              backoffUntil: polledAt + backoffSec,
+            };
+            deps.logger?.warn("feed poll failed", {
+              feed: state.feed.name,
+              error: message,
+              stale: true,
+              rateLimited: state.status.rateLimited,
+              backoffSec,
+            });
+            continue;
+          }
+
           state.status = {
             ...state.status,
             lastPollAt: polledAt,
-            lastError: error instanceof Error ? error.message : String(error),
+            lastError: message,
             stale: true,
           };
+          deps.logger?.warn("feed poll failed", {
+            feed: state.feed.name,
+            error: message,
+            stale: true,
+          });
         }
       }
     },
