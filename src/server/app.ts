@@ -2,6 +2,10 @@ import { Hono } from "hono";
 import { nearestStops, searchStops } from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
+import {
+  unconfiguredTransitClockStatus,
+  type TransitClockStatus,
+} from "./transitclock.ts";
 
 const ATTRIBUTION = "Data by data.gov.my, CC BY 4.0";
 const DEFAULT_LIMIT = 10;
@@ -12,6 +16,7 @@ export interface RealtimeHandlers {
   feeds: () => unknown;
   recordActivity: () => void;
   arrivals?: (stopId: string) => Promise<ArrivalRow[]>;
+  transitclock?: () => TransitClockStatus;
 }
 
 export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
@@ -27,7 +32,13 @@ export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
 
-  app.get("/api/feeds", (c) => c.json({ feeds: realtime?.feeds() ?? [] }));
+  app.get("/api/feeds", (c) =>
+    c.json({
+      feeds: realtime?.feeds() ?? [],
+      transitclock:
+        realtime?.transitclock?.() ?? unconfiguredTransitClockStatus(),
+    }),
+  );
 
   app.get("/avl", (c) => {
     if (!realtime) {

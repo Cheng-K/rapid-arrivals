@@ -163,6 +163,60 @@ describe("realtime routes", () => {
     expect(body.feeds).toEqual([{ name: "rapid-bus-kl", stale: false }]);
   });
 
+  test("exposes transitclock health when a handler is wired", async () => {
+    const transitclock = {
+      configured: true,
+      lastSuccessAt: 1790000000,
+      lastFailureAt: 1789999900,
+      lastError: "transitclock predictions -> HTTP 500",
+      consecutiveFailures: 2,
+      circuitOpenUntil: null,
+    };
+    const app = createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      transitclock: () => transitclock,
+    });
+
+    const response = await app.request("/api/feeds");
+    const body = (await response.json()) as {
+      transitclock: typeof transitclock;
+    };
+
+    expect(body.transitclock).toEqual({
+      configured: true,
+      lastSuccessAt: 1790000000,
+      lastFailureAt: 1789999900,
+      lastError: "transitclock predictions -> HTTP 500",
+      consecutiveFailures: 2,
+      circuitOpenUntil: null,
+    });
+  });
+
+  test("reports transitclock as unconfigured when no handler is wired", async () => {
+    const unconfigured = {
+      configured: false,
+      lastSuccessAt: null,
+      lastFailureAt: null,
+      lastError: null,
+      consecutiveFailures: 0,
+      circuitOpenUntil: null,
+    };
+
+    const realtimeResponse = await realtimeApp().request("/api/feeds");
+    const realtimeBody = (await realtimeResponse.json()) as {
+      transitclock: unknown;
+    };
+    const plainResponse = await get("/api/feeds");
+    const plainBody = (await plainResponse.json()) as {
+      transitclock: unknown;
+    };
+
+    expect(realtimeBody.transitclock).toEqual(unconfigured);
+    expect(plainBody.transitclock).toEqual(unconfigured);
+  });
+
   test("counts API traffic towards the activity gate", async () => {
     const recordActivity = vi.fn();
     const app = createApp(index, {
