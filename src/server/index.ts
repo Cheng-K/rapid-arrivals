@@ -5,16 +5,21 @@ import { buildSchedule } from "../shared/gtfs/schedule.ts";
 import { readZipEntries } from "../shared/gtfs/zip.ts";
 import { createActivityGate } from "../shared/realtime/gate.ts";
 import { createGovernor } from "../shared/realtime/governor.ts";
-import { realtimeUrl } from "../shared/upstream.ts";
+import { fetchUpstreamBytes, realtimeUrl } from "../shared/upstream.ts";
 import { arrivalsForStop } from "./adapter.ts";
 import { createApp } from "./app.ts";
 import { buildIndex } from "./gtfs-index.ts";
+import { createPollLoop } from "./lifecycle.ts";
+import { createLogger } from "./log.ts";
 import { createPoller } from "./poller.ts";
+import { createRateLimiter } from "./rate-limit.ts";
 import { createTransitClockClient } from "./transitclock.ts";
 
+const logger = createLogger();
 const zipPath = process.env.GTFS_ZIP ?? ".deploy/gtfs.zip";
 const categories = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
 const pollIntervalMs = 60_000;
+const shutdownTimeoutMs = 30_000;
 
 const entries = readZipEntries(await readFile(zipPath));
 const tables = Object.fromEntries(
@@ -28,20 +33,22 @@ const poller = createPoller({
     name: category,
     url: realtimeUrl(category),
   })),
-  fetchFeed: async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url} -> HTTP ${response.status}`);
-
-    return new Uint8Array(await response.arrayBuffer());
-  },
+  fetchFeed: fetchUpstreamBytes,
   now,
   gate,
   governor: createGovernor(3.5, now),
+  logger,
 });
 
-const timer = setInterval(() => {
-  void poller.pollOnce();
-}, pollIntervalMs);
+const pollLoop = createPollLoop({
+  intervalMs: pollIntervalMs,
+  pollOnce: () =>
+    poller.pollOnce().catch((error) => {
+      logger.error("poll loop failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }),
+});
 
 const schedule = buildSchedule(tables);
 const transitclock =
@@ -49,37 +56,81 @@ const transitclock =
     ? createTransitClockClient({
         baseUrl: process.env.TRANSITCLOCK_URL,
         apiKey: process.env.TRANSITCLOCK_KEY,
+        now,
+        logger,
       })
     : undefined;
 
 const index = buildIndex(tables);
 const port = Number(process.env.PORT ?? 3000);
-serve({
-  fetch: createApp(index, {
-    avl: poller.avl,
-    feeds: poller.feeds,
-    recordActivity: gate.record,
-    arrivals: (stopId) =>
-      arrivalsForStop(
-        {
-          schedule,
-          transitclock,
-          now: () => new Date(),
-          ageForVehicle: (vehicleId) => poller.vehicleAge(vehicleId, now()),
-          routeColors: (routeId) => index.routeById.get(routeId),
-        },
-        stopId,
-      ),
-  }).fetch,
+const server = serve({
+  fetch: createApp(
+    index,
+    {
+      avl: poller.avl,
+      feeds: poller.feeds,
+      recordActivity: gate.record,
+      arrivals: (stopId) =>
+        arrivalsForStop(
+          {
+            schedule,
+            transitclock,
+            now: () => new Date(),
+            ageForVehicle: (vehicleId) => poller.vehicleAge(vehicleId, now()),
+            routeColors: (routeId) => index.routeById.get(routeId),
+          },
+          stopId,
+        ),
+      transitclock: transitclock ? () => transitclock.status() : undefined,
+    },
+    {
+      rateLimit: createRateLimiter(),
+      trustProxy: process.env.TRUST_PROXY === "1",
+    },
+  ).fetch,
   port,
 });
 
-console.log(
-  `listening on http://localhost:${port} — data from ${zipPath}, ` +
-    `polling ${categories.length} feeds every ${pollIntervalMs / 1000}s while in use`,
-);
-
-process.on("SIGTERM", () => {
-  clearInterval(timer);
-  process.exit(0);
+logger.info("server listening", {
+  port,
+  zipPath,
+  feeds: categories.length,
+  pollIntervalSec: pollIntervalMs / 1000,
+  transitclock: Boolean(transitclock),
 });
+
+let shuttingDown = false;
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info("shutting down", { signal });
+
+  const hardExit = setTimeout(() => {
+    logger.error("shutdown timed out", { timeoutMs: shutdownTimeoutMs });
+    process.exit(1);
+  }, shutdownTimeoutMs);
+  hardExit.unref();
+
+  try {
+    await pollLoop.stop();
+  } catch (error) {
+    logger.error("poll loop stop failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  server.close((error?: Error) => {
+    clearTimeout(hardExit);
+    if (error) {
+      logger.error("server close failed", { error: error.message });
+      process.exit(1);
+      return;
+    }
+    logger.info("server stopped");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
