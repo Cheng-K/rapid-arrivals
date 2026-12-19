@@ -6,6 +6,7 @@ import {
   unconfiguredTransitClockStatus,
   type TransitClockStatus,
 } from "./transitclock.ts";
+import { resolveClientIp, type RateLimiter } from "./rate-limit.ts";
 
 const ATTRIBUTION = "Data by data.gov.my, CC BY 4.0";
 const DEFAULT_LIMIT = 10;
@@ -19,8 +20,32 @@ export interface RealtimeHandlers {
   transitclock?: () => TransitClockStatus;
 }
 
-export function createApp(index: GtfsIndex, realtime?: RealtimeHandlers) {
+export interface AppOptions {
+  rateLimit?: RateLimiter;
+  trustProxy?: boolean;
+}
+
+export function createApp(
+  index: GtfsIndex,
+  realtime?: RealtimeHandlers,
+  options?: AppOptions,
+) {
   const app = new Hono();
+
+  if (options?.rateLimit) {
+    const limiter = options.rateLimit;
+    const trustProxy = options.trustProxy ?? false;
+
+    // Registered before the activity gate so throttled requests never wake the poller.
+    app.use("/api/*", async (c, next) => {
+      const result = limiter.check(resolveClientIp(c, trustProxy));
+      if (!result.allowed) {
+        c.header("Retry-After", String(result.retryAfterSec));
+        return c.json({ error: "too many requests" }, 429);
+      }
+      await next();
+    });
+  }
 
   if (realtime) {
     // Client traffic only: TransitClock's own /avl polling must not count.

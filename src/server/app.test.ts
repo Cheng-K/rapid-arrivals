@@ -5,6 +5,7 @@ import { parseTable } from "../shared/gtfs/csv";
 import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
 import { readZipEntries } from "../shared/gtfs/zip";
 import { createApp } from "./app";
+import { createRateLimiter } from "./rate-limit";
 import { buildIndex, type GtfsIndex } from "./gtfs-index";
 
 const FIXTURES = join(
@@ -282,5 +283,93 @@ describe("GET /api/stops/:id/arrivals", () => {
     expect(
       (await appWithArrivals().request("/api/stops/nope/arrivals")).status,
     ).toBe(404);
+  });
+});
+
+describe("per-IP rate limiting", () => {
+  const limitedApp = (options: { trustProxy?: boolean } = {}) => {
+    const recordActivity = vi.fn();
+    const app = createApp(
+      index,
+      {
+        avl: () => new Uint8Array([1, 2, 3]),
+        feeds: () => [],
+        recordActivity,
+      },
+      {
+        rateLimit: createRateLimiter({
+          perMinute: 60,
+          burst: 2,
+          now: () => 0,
+        }),
+        trustProxy: options.trustProxy ?? true,
+      },
+    );
+    return { app, recordActivity };
+  };
+
+  const hit = (app: ReturnType<typeof createApp>, path: string, ip: string) =>
+    app.request(path, { headers: { "X-Forwarded-For": ip } });
+
+  test("limits each forwarded client IP independently", async () => {
+    const { app } = limitedApp();
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+  });
+
+  test("answers 429 with a JSON error and whole-second Retry-After", async () => {
+    const { app } = limitedApp();
+    await hit(app, "/api/health", "1.1.1.1");
+    await hit(app, "/api/health", "1.1.1.1");
+
+    const response = await hit(app, "/api/health", "1.1.1.1");
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "too many requests" });
+    const retryAfter = response.headers.get("retry-after");
+    expect(retryAfter).toMatch(/^\d+$/);
+    expect(Number(retryAfter)).toBeGreaterThanOrEqual(1);
+  });
+
+  test("a throttled request does not count towards the activity gate", async () => {
+    const { app, recordActivity } = limitedApp();
+    await hit(app, "/api/health", "1.1.1.1");
+    await hit(app, "/api/health", "1.1.1.1");
+    recordActivity.mockClear();
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+    expect(recordActivity).not.toHaveBeenCalled();
+
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+  });
+
+  test("never throttles /avl and does not spend the API budget on it", async () => {
+    const { app } = limitedApp();
+
+    for (let i = 0; i < 5; i++) {
+      expect((await hit(app, "/avl", "1.1.1.1")).status).toBe(200);
+    }
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+  });
+
+  test("ignores X-Forwarded-For when proxy trust is off", async () => {
+    const { app } = limitedApp({ trustProxy: false });
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "3.3.3.3")).status).toBe(429);
+  });
+
+  test("leaves /api/* unthrottled when no limiter is configured", async () => {
+    for (let i = 0; i < 20; i++) {
+      expect((await app.request("/api/health")).status).toBe(200);
+    }
   });
 });
