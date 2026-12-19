@@ -415,6 +415,44 @@ same-origin serving of `dist/`) and Lighthouse PWA/accessibility audits.
 - A failed daily import keeps serving the previous day's data and reports the
   failure at `/api/feeds` and `/api/meta`.
 
+**Status 2026-12-19: resilience and hardening implemented; daily-import failure reporting deferred to Phase 6.**
+
+Landed: JSON-lines stdout logging (`src/server/log.ts`) with feed names and
+per-rule drop counters on every poll, warning on failures/governor skips and no
+idle-gate noise; `fetchUpstreamBytes` with a 10s timeout and `UpstreamHttpError`,
+per-feed 429 exponential backoff (Retry-After when present, else 60→120→240s
+capped at 300s) with per-feed `rateLimited`/`backoffUntil` exposed at `/api/feeds`;
+404/500/timeout/malformed-protobuf/truncated-protobuf failures isolated per feed
+and none fatal; static merge download timeout (30s), per-feed error naming with
+preserved causes, and staged publish leaving the previous archive byte-identical
+on any feed failure; TransitClock client 2s timeout, 3-failure → 30s circuit
+breaker and a `transitclock` status block in `/api/feeds` (`configured`,
+`lastSuccessAt`, `lastFailureAt`, `lastError`, `consecutiveFailures`,
+`circuitOpenUntil`); per-IP API token bucket on `/api/*` at 60 req/min with burst
+15, `/avl` exempt, 429 JSON + `Retry-After`, opt-in `TRUST_PROXY=1` for
+`X-Forwarded-For`; a tested non-overlapping poll loop with stop-awaiting-in-flight
+and SIGTERM/SIGINT graceful shutdown (30s hard-exit fallback); Tomcat HTTP
+healthcheck added in the sibling `transitclock-spike` compose (db/core already had
+restart policies, healthchecks, `service_healthy` ordering and localhost-only
+ports). Open question 6 decided: keep the attached Postgres volume, with daily
+re-import refreshing data and total volume loss recoverable by re-import.
+
+Verified 2026-12-19: 192 tests passing, `tsc --noEmit`, ESLint and Prettier clean;
+live against the local stack: JSON poll/startup/shutdown logs and `/api/feeds`
+fields; stopping Tomcat gave scheduled/headway fallback, opened the circuit after
+three failures (fourth call skipped), then recovered to a `live` row after restart
+and cooldown; restarting Core produced an HTTP 400 failure reported at
+`/api/feeds` with fallback rows, then recovered; throttling allowed 15 requests
+from one IP then returned 429 + `Retry-After`, left another IP untouched and
+`/avl` unthrottled after 20 calls; SIGTERM logged shutdown and exited 0; a real
+upstream burst returned 200×6 then 429×3 with `Retry-After: 60`/`54` (matching the
+header parser; poller backoff proven by stubbed-429 tests). Open: the daily-import
+failure report at `/api/feeds` and `/api/meta` is deferred to Phase 6 with the
+import wiring (no scheduler exists yet); live domain-blocking of one upstream feed
+was not performed (isolation covered by stubbed failure tests); the first
+TransitClock call after a Tomcat/Core restart can exceed the 2s timeout and falls
+back until the next call.
+
 ---
 
 ## Phase 6 — Deploy

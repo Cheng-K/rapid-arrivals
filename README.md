@@ -3,11 +3,12 @@
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.
 
-> **Status: backend, front-end MVP and PWA/offline implemented; accuracy gates open.**
-> Phases 0–4 are in place. Phase 4's deployed-install criterion and Lighthouse
+> **Status: backend, front-end MVP, PWA/offline and Phase 5 hardening implemented; accuracy gates open.**
+> Phases 0–5 are in place. Phase 4's deployed-install criterion and Lighthouse
 > audit still wait on Phase 6 (HTTPS/domain and same-origin serving of `dist/`);
-> the Phase 0 and Phase 2 measured-accuracy gates are still open, and the
-> Phase 1 import wiring is deferred to Phase 6. See
+> Phase 5's daily-import failure reporting, like the Phase 1 import wiring, is
+> deferred to Phase 6; the Phase 0 and Phase 2 measured-accuracy gates are still
+> open. See
 > [docs/PLAN.md](docs/PLAN.md) for the build order and current status,
 > [DESIGN.md](DESIGN.md) for the visual system, and
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified API evidence
@@ -152,7 +153,8 @@ Requires Node 24 and a merged GTFS archive at `.deploy/gtfs.zip` (produced by
 `npm run merge`; the TransitClock stack is optional for the API — without it
 arrivals fall back to schedules and headways). `npm run dev` loads a local
 `.env` if present; copy `.env.example` and set `TRANSITCLOCK_URL` and
-`TRANSITCLOCK_KEY` to enable live predictions.
+`TRANSITCLOCK_KEY` to enable live predictions. Set `TRUST_PROXY=1` only behind a
+reverse proxy so per-IP throttling reads `X-Forwarded-For`.
 
 ```
 npm run dev          # API server on :3000
