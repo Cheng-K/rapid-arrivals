@@ -55,6 +55,20 @@
     "sha256": "472c96b69762bbd9aa4d36dc02e9f80007209e03394562f4da9711f75c3122ce",
     "fetchedAt": "2026-12-12T04:04:53.964Z"
   },
+  "static:rapid-rail-kl": {
+    "url": "https://api.data.gov.my/gtfs-static/prasarana/?category=rapid-rail-kl",
+    "finalUrl": "https://openapi-malaysia-transport.s3.ap-southeast-1.amazonaws.com/prasarana/gtfs_rapid_rail_kl.zip",
+    "status": 200,
+    "redirected": true,
+    "contentType": "binary/octet-stream",
+    "contentDisposition": null,
+    "allowOrigin": null,
+    "cfRay": null,
+    "date": "Sun, 20 Dec 2026 07:27:34 GMT",
+    "bytes": 80964,
+    "sha256": "07dc2483d9164a52e0e162ef1ba9aae44078a07faba161e2d3d6e48d39d015f1",
+    "fetchedAt": "2026-12-20T07:27:34.000Z"
+  },
   "probe:rapid-bus-kl": {
     "url": "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl",
     "status": 301,

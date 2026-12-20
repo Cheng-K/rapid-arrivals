@@ -61,11 +61,22 @@ describe("blockColors", () => {
     });
   });
 
+  test("prints ink on the feed colour when the feed text fails but ink clears 4.5:1", () => {
+    expect(blockColors("FFCD00", "FFFFFF")).toEqual({
+      background: "#FFCD00",
+      color: "#14212B",
+    });
+    expect(blockColors("e57200", "FFFFFF")).toEqual({
+      background: "#E57200",
+      color: "#14212B",
+    });
+  });
+
   test("falls back to ink on paper when the pair is empty or illegible", () => {
     const fallback = { background: "#14212B", color: "#F6F6F2" };
 
     expect(blockColors("", "")).toEqual(fallback);
-    expect(blockColors("FFFFFE", "FFFFFF")).toEqual(fallback);
+    expect(blockColors("808080", "FFFFFF")).toEqual(fallback);
     expect(blockColors("nope", "FFFFFF")).toEqual(fallback);
   });
 });
@@ -82,10 +93,10 @@ describe("formatHeaderDate", () => {
 });
 
 describe("parseHash", () => {
-  test("routes home, search, about and stop detail", () => {
+  test("routes home, about and stop detail, with the old search hash falling home", () => {
     expect(parseHash("")).toEqual({ name: "home" });
     expect(parseHash("#/")).toEqual({ name: "home" });
-    expect(parseHash("#/search")).toEqual({ name: "search" });
+    expect(parseHash("#/search")).toEqual({ name: "home" });
     expect(parseHash("#/about")).toEqual({ name: "about" });
     expect(parseHash("#/stop/1005840")).toEqual({
       name: "stop",

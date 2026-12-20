@@ -182,7 +182,7 @@ A paper-first palette: one ink, two paper tones, two rule greys, three semantic 
 ### Named Rules
 **The Shape-Before-Hue Rule.** Provenance is readable in greyscale: solid filled plate = live, dashed outline plate = scheduled, ticked rails = headway. Colour only reinforces the form; never communicate provenance by hue alone.
 
-**The Contrasted Feed Colour Rule.** Route blocks print the feed's own route and text colours only when the pair clears 4.5:1; anything short of that falls back to midnight ink on paper. Never lower the threshold to keep a route's brand colour.
+**The Contrasted Feed Colour Rule.** Route blocks print the feed's own route and text colours only when the pair clears 4.5:1; when that pair fails, midnight ink is tried on the feed's background colour, and only then does the block fall back to midnight ink on paper. Never lower the threshold to keep a route's brand colour.
 
 **The Paper-First Rule.** The ground is paper and the reading surface is sheet; there is no dark scheme, no coloured card fill, no gradient. Answer text is ink; muted ink is reserved for ages, timestamps, and hints.
 
@@ -278,7 +278,7 @@ The world's memorable moment: route block, destination, dotted leader, answer, s
 - **Top line:** destination at 0.95rem/600, line-height 1.25, wrapping anywhere; a flexing 2px dotted #8d968f leader (minimum 12px); then the answer — countdown at 1.55rem/800 tabular (2.6rem on the lead row), headway window at 1.05rem/800 tabular, or the last-known state at 0.82rem/700 muted ink tabular.
 - **Meta line:** the provenance plate followed by the data age (e.g. "42 s old") at 0.68rem/600 muted ink, tabular, 8px gap, 5px top margin. On last-known rows the plate is replaced by LAST KNOWN and the row age is omitted.
 - **Last-known state:** at 10 minutes of response age or more, the countdown or headway window is replaced by "Last known N min ago" with no timer role, and the provenance plate by an unfilled 1px muted-ink LAST KNOWN plate. Applies to live, scheduled and headway rows alike.
-- **Route block:** 0.95rem/800 tabular route short name centred in a 4px-radius rectangle, padding 4px 7px, min-width 2.7rem, max-width 7.5rem. Background and text come from the feed's route colours when their contrast ratio is at least 4.5:1; otherwise the block prints midnight ink on paper.
+- **Route block:** 0.95rem/800 tabular route short name centred in a 4px-radius rectangle, padding 4px 7px, min-width 2.7rem, max-width 7.5rem. Background and text come from the feed's route colours when their contrast ratio is at least 4.5:1; when that pair fails, midnight ink is tried on the feed's background colour, and only then does the block print midnight ink on paper.
 
 ### Provenance plates (signature)
 Small stamped labels in the row margin; form carries the meaning first.
@@ -300,7 +300,8 @@ Action controls are rectangular, uppercase, heavy, and invert on hover rather th
 
 ### Search field and results
 - **Input:** sheet fill, ink text, 1.5px #8d968f border, 8px radius, min-height 48px, padding 9px 12px, 1.05rem/600 text; placeholder "Stop name or code" in Placeholder Slate. Its label is visually hidden — the placeholder is the visible prompt. Focus swaps the border to ink and adds the 3px focus outline.
-- **Results:** a hairline-divided list (1px #cbcec6 top, between, and bottom) with 12px row padding; stop name at 0.92rem/700 with 0.02em tracking and hover underline; stop code as a muted 0.7rem/600 caption with 0.05em tracking and tabular numerals; a Pin or quiet Unpin button sits on the right.
+- **Results:** a hairline-divided list (1px #cbcec6 top, between, and bottom) with 12px row padding; stop name at 0.92rem/700 with 0.02em tracking and hover underline; stop code as a muted 0.7rem/600 caption with 0.05em tracking and tabular numerals (omitted when the feed supplies none); a Pin or quiet Unpin button sits on the right.
+- **Result lines:** mode-grouped rows under the stop name at 4px gap. Each row carries a 14px inline SVG mode glyph (bus or rail, no icon font), a muted 0.625rem/800 tracked mode label (BUS, LRT, MRT, MONORAIL, BRT), and compact route badges — 0.72rem/800 tabular, padding 2px 5px, 4px radius, max-width 7.5rem, coloured through the Contrasted Feed Colour Rule. Rail rows print the badge and the feed's line name in 0.78rem/600 ink; bus rows show up to four codes then a muted +N. Colour is never the only carrier: the glyph and label carry the mode.
 - **Hints:** 0.82rem/600 muted ink, 10px vertical padding (e.g. the empty-query hint and "No stops match …").
 
 ### About screen

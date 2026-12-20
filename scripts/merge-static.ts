@@ -21,6 +21,12 @@ const FEEDS = [
     category: "rapid-bus-mrtfeeder",
     zip: "rapid-bus-mrtfeeder.zip",
   },
+  {
+    name: "rapid-rail-kl",
+    agencyId: "rapidrail",
+    category: "rapid-rail-kl",
+    zip: "rapid-rail-kl.zip",
+  },
 ];
 
 const args = process.argv.slice(2);

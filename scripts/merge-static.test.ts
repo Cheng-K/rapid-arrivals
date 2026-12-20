@@ -90,9 +90,10 @@ test("fixture merge writes a readable archive to the requested path", async () =
   const entries = readZipEntries(await readFile(out));
   expect(entries["stops.txt"]?.split("\n").length).toBeGreaterThan(1);
   expect(entries["stop_times.txt"]?.split("\n").length).toBeGreaterThan(1);
+  expect(entries["routes.txt"]).toContain("AG,rapidrail,AGL");
 }, 20_000);
 
-test("download mode fetches both feeds with an abort signal", async () => {
+test("download mode fetches all three feeds with an abort signal", async () => {
   const dir = await makeTempDir();
   const out = join(dir, "gtfs.zip");
   const stub = await writeFetchStub(dir);
@@ -105,7 +106,7 @@ test("download mode fetches both feeds with an abort signal", async () => {
   expect(result.stderr).toBe("");
   expect(result.code).toBe(0);
   const entries = readZipEntries(await readFile(out));
-  expect(entries["routes.txt"]?.split("\n").length).toBeGreaterThan(1);
+  expect(entries["routes.txt"]).toContain("AG,rapidrail,AGL");
 }, 20_000);
 
 const downloadFailures: { label: string; env: Record<string, string> }[] = [

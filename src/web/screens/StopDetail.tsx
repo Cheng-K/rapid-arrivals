@@ -1,4 +1,5 @@
 import { ArrivalRow } from "../components/ArrivalRow.tsx";
+import { FavouriteButton } from "../components/FavouriteButton.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { formatAgo } from "../format.ts";
 import { useArrivals } from "../queries.ts";
@@ -7,12 +8,12 @@ export function StopDetail({ stopId }: { stopId: string }) {
   const { query, elapsedSec } = useArrivals(stopId);
   const { isFavourite, toggleFavourite } = useFavourites();
   const data = query.data;
-  const pinned = isFavourite(stopId);
+  const favourite = isFavourite(stopId);
 
   return (
     <main className="screen" id="main">
       <a className="back-link" href="#/">
-        ← Pinned stops
+        ← Favourite stops
       </a>
 
       {!data && query.isError ? (
@@ -39,18 +40,15 @@ export function StopDetail({ stopId }: { stopId: string }) {
       ) : (
         <>
           <header className="detail-header">
-            <h1 className="stop-title">{data.stop.name}</h1>
-            <div className="detail-tools">
+            <div className="card-heading">
+              <h1 className="stop-title">{data.stop.name}</h1>
               <span className="card-age">Updated {formatAgo(elapsedSec)}</span>
-              <button
-                className={pinned ? "button button-quiet" : "button"}
-                type="button"
-                aria-label={`${pinned ? "Unpin" : "Pin"} ${data.stop.name}`}
-                onClick={() => toggleFavourite(stopId)}
-              >
-                {pinned ? "Unpin" : "Pin"}
-              </button>
             </div>
+            <FavouriteButton
+              stopName={data.stop.name}
+              favourite={favourite}
+              onToggle={() => toggleFavourite(stopId)}
+            />
           </header>
 
           {query.isError && (

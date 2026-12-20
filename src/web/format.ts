@@ -48,6 +48,17 @@ export function blockColors(
     };
   }
 
+  const inkRgb = parseHex(INK) as [number, number, number];
+  if (
+    backgroundRgb &&
+    contrastRatio(backgroundRgb, inkRgb) >= MIN_CONTRAST
+  ) {
+    return {
+      background: `#${toHex(backgroundRgb)}`,
+      color: INK,
+    };
+  }
+
   return { background: INK, color: PAPER };
 }
 
@@ -79,7 +90,6 @@ export function isLastKnown(ageSec: number): boolean {
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, "");
 
-  if (path === "/search") return { name: "search" };
   if (path === "/about") return { name: "about" };
 
   const stop = /^\/stop\/([^/]+)$/.exec(path);

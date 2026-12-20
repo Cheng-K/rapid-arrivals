@@ -3,12 +3,14 @@
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.
 
-> **Status: backend, front-end MVP, PWA/offline and Phase 5 hardening implemented; accuracy gates open.**
-> Phases 0–5 are in place. Phase 4's deployed-install criterion and Lighthouse
-> audit still wait on Phase 6 (HTTPS/domain and same-origin serving of `dist/`);
-> Phase 5's daily-import failure reporting, like the Phase 1 import wiring, is
-> deferred to Phase 6; the Phase 0 and Phase 2 measured-accuracy gates are still
-> open. See
+> **Status: backend, front-end MVP, PWA/offline, Phase 5 hardening and the Phase 6 application layer deployed; accuracy gates open.**
+> Phases 0–5 are in place, and the Phase 6 application layer is deployed to
+> Azure App Service — one Node process serving `dist/` and `/api/*` from one
+> origin with `LIVE_ENABLED=0`, so only scheduled/headway rows are served and no
+> TransitClock runs. Still open: the self-hosted TransitClock stack for live
+> predictions, the scheduled daily re-import and its failure reporting, semantic
+> health monitoring, a custom domain, Phase 4's deployed-install criterion and
+> Lighthouse audit, and the Phase 0 and Phase 2 measured-accuracy gates. See
 > [docs/PLAN.md](docs/PLAN.md) for the build order and current status,
 > [DESIGN.md](DESIGN.md) for the visual system, and
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified API evidence
@@ -50,11 +52,12 @@ These are upstream data limitations, verified against the live API on
 | **No official arrival predictions** | Only `VehiclePositions` is published. `TripUpdates` and `ServiceAlerts` are documented as planned. Every ETA in this app is derived from GPS positions and timetables, not received. |
 | **No crowding / occupancy** | The field is absent from the vehicle payload. |
 | **No service-disruption alerts** | No `ServiceAlerts` feed exists. |
-| **Holiday handling differs per feed** | `rapid-bus-mrtfeeder` ships `calendar_dates.txt` (7 exception rows, including 2026-12-25 and 2027-01-01) so its holidays are honoured. `rapid-bus-kl` ships none, so it will show weekday service on a Malaysian public holiday. Unfixable upstream. |
+| **Holiday handling differs per feed** | `rapid-bus-mrtfeeder` ships `calendar_dates.txt` (7 exception rows, including 2026-12-25 and 2027-01-01) so its holidays are honoured. `rapid-bus-kl` and `rapid-rail-kl` ship none, so they will show weekday service on a Malaysian public holiday. Unfixable upstream. |
 | **Sparse coverage outside peak hours** | Only 22 RapidKL bus vehicles were broadcasting at 23:30 local. Quiet hours mean more scheduled rows than live ones. |
 | **ETAs are estimates near terminals and flyovers** | The payload carries no `stop_id` and no `current_stop_sequence`, so "which stop is this bus approaching" must be inferred by matching a GPS point to a route shape. That inference degrades where a route doubles back or runs along both carriageways. An independent team building on this same feed (`weareblahs/bus`) abandoned ETAs entirely for this reason. |
 | **A displayed position can be up to ~90 s old** | The 4 req/min ceiling forces 60 s polling while upstream refreshes every 30 s. Every row shows its age so this is visible rather than hidden. |
 | **mrtfeeder's timetable expires mid-January 2027** | Its `calendar.txt` services are time-boxed to 2026-12-08 → 2027-01-15 and 2026-12-12 → 2027-01-10. Daily re-import is therefore a correctness requirement; the app reports "no scheduled service" rather than silently going empty when a window lapses. |
+| **rapid-rail-kl's timetable expires 2026-12-31** | Its `calendar.txt` services end `20261231`; daily re-import refreshes the archive, otherwise rail rows go dark. Rail also expresses most timings as `frequencies.txt` headway windows (e.g. every 3 min, 06:00–23:25) rather than a minute countdown. |
 
 Full evidence — response headers, payload field inventory, archive contents and
 row counts — is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -62,16 +65,19 @@ row counts — is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Data sources
 
 - [GTFS Realtime API](https://developer.data.gov.my/realtime-api/gtfs-realtime) — vehicle positions, refreshed every 30 s
-- [GTFS Static API](https://developer.data.gov.my/realtime-api/gtfs-static) — timetables, stops, routes, shapes
+- [GTFS Static API](https://developer.data.gov.my/realtime-api/gtfs-static) — timetables, stops, routes, shapes, including Prasarana `rapid-rail-kl` for LRT/MRT/Monorail/BRT schedules
 
 ## Architecture
 
-Two cooperating services on one Docker host in or near Singapore: our thin Node
-app, and a self-hosted [TheTransitClock](https://github.com/OneBusAway/trip-updates)
-stack that does the arrival prediction.
+The target architecture is two cooperating services on one Docker host in or
+near Singapore: our thin Node app, and a self-hosted
+[TheTransitClock](https://github.com/OneBusAway/trip-updates) stack that does the
+arrival prediction. Currently only the Node app is deployed (to Azure App
+Service) with `LIVE_ENABLED=0`; the TransitClock stack is still to be deployed
+for live predictions.
 
 ```
-data.gov.my ──2 static zips──►  merge + normalise schema ──► one GTFS zip ──┐
+data.gov.my ──3 static zips──►  merge + normalise schema ──► one GTFS zip ──┐
             ──2 vehicle feeds─►  60 s poller ──► merge ──► /avl (one feed) ──┤
                                                                             ▼
                                              TheTransitClock (Postgres 17 + Core JVM + Tomcat)
@@ -91,7 +97,8 @@ verbatim: *"A GTFS-realtime **VehiclePositions** feed URL (not TripUpdates /
 Alerts)"*. It is used by Metro Transit (Twin Cities) across ~1,400 buses.
 
 **Why the thin Node backend remains.** TransitClock takes **one** GTFS zip and
-**one** AVL URL, but we have two feeds with *different schemas*. So the backend:
+**one** AVL URL, but we have three static feeds and two vehicle feeds with
+*different schemas*. So the backend:
 
 1. **Pools the rate limit.** Upstream allows a flat **4 req/min per IP**, with no
    token, key or paid tier that raises it — verified against the official
@@ -100,13 +107,14 @@ Alerts)"*. It is used by Metro Transit (Twin Cities) across ~1,400 buses.
    total upstream traffic is **2 req/min whether one person or fifty are using the
    app**. The client still refreshes every 30 s; that traffic stops at our server.
    See the [polling evaluation](docs/ARCHITECTURE.md#rate-limit-budget).
-2. **Merges and normalises.** Both static archives into one GTFS zip, and both
-   vehicle feeds into one GTFS-RT message at `/avl`. Verified safe: `route_id`,
-   `stop_id`, `trip_id` and `shape_id` have **zero** overlap between the feeds.
+2. **Merges and normalises.** All three static archives into one GTFS zip, and
+   both vehicle feeds into one GTFS-RT message at `/avl`. Verified safe:
+   `route_id`, `stop_id`, `trip_id` and `shape_id` have **zero** overlap across
+   the static feeds.
 3. **Owns the honest fallback.** TransitClock predicts for vehicles it has
    matched. When nothing is live the adapter supplies a headway window for
-   rapid-bus-kl, real scheduled times for mrtfeeder, and permanent "Scheduled"
-   rows for rail.
+   rapid-bus-kl, real scheduled times for mrtfeeder, and permanent schedule-only
+   headway rows for rail.
 4. **Hides secrets and serves the PWA** from one origin, so the service worker has
    a single scope and TransitClock's Tomcat is never publicly reachable.
 
@@ -137,7 +145,7 @@ npm versions verified 2026-12-07; TransitClock facts verified from its repositor
 | TheTransitClock (GPL-3.0) | AVL → arrival prediction: spatial + temporal matching, Kalman filter, prediction generation |
 | PostgreSQL 17 | Its per-agency database |
 | JDK 21 + Tomcat | Its runtime, admin tools and REST API |
-| Hosting | A compose-capable Docker VPS, Singapore region (Fly.io has no native compose support) |
+| Hosting | Azure App Service for the current application-layer deployment (`LIVE_ENABLED=0`); a compose-capable Docker VPS, Singapore region, for the TransitClock stack (Fly.io has no native compose support) |
 
 No SQLite, no in-house ETA engine, no map library, no ORM, no auth, no push, no
 Redis — each cut deliberately, with reasons recorded in
@@ -161,13 +169,18 @@ reads `X-Forwarded-For`.
 ```
 npm run dev          # API server on :3000
 npm run dev:web      # Vite front end on :5173, proxying /api to :3000
-npm run merge        # download both GTFS archives, normalise, write one merged zip
+npm run merge        # download all three GTFS archives, normalise, write one merged zip
 npm run capture      # record real upstream responses into test/fixtures/
 npm test             # Vitest (server, shared and web)
 npm run typecheck
 npm run lint
 npm run build        # production front-end bundle in dist/
 ```
+
+Production runs the same Node process serving `dist/` and the API on Azure App
+Service. Pushing to `main` triggers `.github/workflows/main_rapid-arrivals.yml`,
+which installs, builds, tests, runs `npm run merge -- --download` to produce
+`.deploy/gtfs.zip`, and deploys the artifact.
 
 Work is test-driven throughout: the failing test is written before the
 implementation for every unit. Phases 0 and 2 are **gates**: TransitClock's

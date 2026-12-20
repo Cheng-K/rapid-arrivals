@@ -21,14 +21,18 @@ function load(name: string, agencyId: string): FeedTables {
 
 let kl: FeedTables;
 let mrt: FeedTables;
+let rail: FeedTables;
 let klTables: ReturnType<typeof normaliseFeed>;
 let mrtTables: ReturnType<typeof normaliseFeed>;
+let railTables: ReturnType<typeof normaliseFeed>;
 
 beforeAll(() => {
   kl = load("rapid-bus-kl.zip", "rapidkl");
   mrt = load("rapid-bus-mrtfeeder.zip", "rapidkl-mrtfeeder");
+  rail = load("rapid-rail-kl.zip", "rapidrail");
   klTables = normaliseFeed(kl);
   mrtTables = normaliseFeed(mrt);
+  railTables = normaliseFeed(rail);
 });
 
 describe("normaliseFeed", () => {
@@ -138,7 +142,54 @@ describe("normaliseFeed", () => {
       "route_type",
       "route_color",
       "route_text_color",
+      "category",
     ]);
+  });
+
+  test("keeps the rail category so LRT and MRT stay distinct", () => {
+    const railRoute = (id: string) =>
+      railTables["routes.txt"].find((row) => row.route_id === id);
+
+    expect(railRoute("KJ")?.category).toBe("LRT");
+    expect(railRoute("KGL")?.category).toBe("MRT");
+    expect(railRoute("MR")?.category).toBe("MRL");
+    expect(railRoute("BRT")?.category).toBe("BRT");
+    expect(klTables["routes.txt"][0]?.category).toBe("");
+  });
+
+  test("keeps the rail feed's agency, route names and colours", () => {
+    const route = railTables["routes.txt"].find((row) => row.route_id === "KJ");
+
+    expect(railTables["agency.txt"][0]).toMatchObject({
+      agency_id: "rapidrail",
+      agency_name: "rapidrail",
+    });
+    expect(route).toMatchObject({
+      agency_id: "rapidrail",
+      route_short_name: "KJL",
+      route_color: "D50032",
+      route_text_color: "FFFFFF",
+    });
+  });
+
+  test("emits empty stop_code and stop_desc for rail stops", () => {
+    const stop = railTables["stops.txt"].find((row) => row.stop_id === "KJ15");
+
+    expect(stop).toMatchObject({
+      stop_name: "KL SENTRAL - REDONE",
+      stop_code: "",
+      stop_desc: "",
+    });
+  });
+
+  test("carries the rail feed's frequency windows", () => {
+    expect(railTables["frequencies.txt"]).toHaveLength(106);
+    expect(railTables["frequencies.txt"][0]).toMatchObject({
+      trip_id: "AGL_MonFri_0",
+      start_time: "6:00:00",
+      end_time: "9:00:00",
+      headway_secs: "180",
+    });
   });
 });
 
@@ -239,12 +290,13 @@ describe("stop_times shape distance", () => {
 });
 
 describe("mergeFeeds", () => {
-  test("merges the two real archives", () => {
-    const merged = mergeFeeds([kl, mrt]);
+  test("merges the three real archives", () => {
+    const merged = mergeFeeds([kl, mrt, rail]);
 
-    expect(merged["agency.txt"]).toHaveLength(2);
-    expect(merged["stops.txt"]).toHaveLength(4111 + 2119);
-    expect(merged["trips.txt"]).toHaveLength(2119 + 6291);
+    expect(merged["agency.txt"]).toHaveLength(3);
+    expect(merged["stops.txt"]).toHaveLength(4111 + 2119 + 187);
+    expect(merged["routes.txt"]).toHaveLength(139 + 91 + 8);
+    expect(merged["trips.txt"]).toHaveLength(2119 + 6291 + 48);
   });
 
   test("fails loudly if the two feeds ever share an id", () => {

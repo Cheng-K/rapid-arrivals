@@ -31,36 +31,31 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
       >
         {row.routeShortName}
       </span>
-      <div className="row-main">
-        <div className="row-top">
-          <span className="headsign">{row.headsign}</span>
-          <span className="leader" aria-hidden="true" />
-          {lastKnown ? (
-            <span className="row-last-known">
-              Last known {formatAgo(elapsedSec)}
-            </span>
-          ) : headway ? (
-            <span className="row-window">
-              {row.windowStart}–{row.windowEnd}
-            </span>
-          ) : (
-            <span className="countdown" role="timer" aria-live="off">
-              {formatCountdown(remaining)}
-            </span>
-          )}
-        </div>
-        <div className="row-meta">
-          {lastKnown ? (
-            <span className="plate plate-last-known">LAST KNOWN</span>
-          ) : (
-            <>
-              <ProvenancePlate row={row} />
-              {age !== null && (
-                <span className="row-age">{formatAge(age)}</span>
-              )}
-            </>
-          )}
-        </div>
+      <span className="headsign">{row.headsign}</span>
+      {lastKnown ? (
+        <span className="row-last-known">
+          Last known {formatAgo(elapsedSec)}
+        </span>
+      ) : headway ? (
+        <span className="row-window">
+          {row.windowStart}–{row.windowEnd}
+        </span>
+      ) : (
+        <span className="countdown" role="timer" aria-live="off">
+          {formatCountdown(remaining)}
+        </span>
+      )}
+      <div className="row-meta">
+        {lastKnown ? (
+          <span className="plate plate-last-known">LAST KNOWN</span>
+        ) : (
+          <>
+            <ProvenancePlate row={row} />
+            {age !== null && (
+              <span className="row-age">{formatAge(age)}</span>
+            )}
+          </>
+        )}
       </div>
     </article>
   );

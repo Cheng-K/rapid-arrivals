@@ -40,6 +40,7 @@ beforeAll(() => {
   const merged = mergeFeeds([
     load("rapid-bus-kl.zip", "rapidkl"),
     load("rapid-bus-mrtfeeder.zip", "rapidkl-mrtfeeder"),
+    load("rapid-rail-kl.zip", "rapidrail"),
   ]);
 
   index = buildIndex(merged, "2026-12-12T04:00:00.000Z");
@@ -48,11 +49,21 @@ beforeAll(() => {
 
 const get = (path: string) => app.request(path);
 
+interface StopRouteSummary {
+  id: string;
+  shortName: string;
+  longName: string;
+  color: string;
+  textColor: string;
+  mode: string;
+}
+
 interface StopSummary {
   id: string;
   name: string;
   code: string;
   distanceM?: number;
+  routes?: StopRouteSummary[];
 }
 
 async function json<T>(path: string): Promise<T> {
@@ -74,7 +85,7 @@ describe("GET /api/meta", () => {
 
     expect(body).toMatchObject({
       importedAt: "2026-12-12T04:00:00.000Z",
-      counts: { stops: 6230, routes: 230, trips: 8410 },
+      counts: { stops: 6417, routes: 238, trips: 8458 },
       attribution: "Data by data.gov.my, CC BY 4.0",
     });
   });
@@ -98,6 +109,32 @@ describe("GET /api/stops", () => {
     expect(body.stops[0]).toMatchObject({ id: "12000321", code: "PJ785" });
   });
 
+  test("search returns the stop's lines sorted with bus codes before letters", async () => {
+    const body = await json<{ stops: StopSummary[] }>("/api/stops?q=AJ52");
+
+    expect(body.stops[0]?.routes?.map((route) => route.shortName)).toEqual([
+      "300",
+      "AJ2A",
+      "AJ2B",
+    ]);
+  });
+
+  test("search returns rail lines with their mode and human name", async () => {
+    const body = await json<{ stops: StopSummary[] }>("/api/stops?q=MIHARJA");
+    const stop = body.stops.find((candidate) => candidate.id === "AG12");
+
+    expect(stop?.routes).toEqual([
+      {
+        id: "AG",
+        shortName: "AGL",
+        longName: "Ampang Line",
+        color: "e57200",
+        textColor: "FFFFFF",
+        mode: "lrt",
+      },
+    ]);
+  });
+
   test("rejects a request with neither q nor coordinates", async () => {
     expect((await get("/api/stops")).status).toBe(400);
   });
@@ -110,6 +147,9 @@ describe("GET /api/stops", () => {
     expect(body.stops).toHaveLength(3);
     expect(body.stops[0]).toMatchObject({ id: "1005840" });
     expect(body.stops[0].distanceM).toBeLessThan(5);
+    expect(body.stops[0].routes?.map((route) => route.shortName)).toEqual([
+      "SUNWAY LINE",
+    ]);
   });
 });
 
@@ -133,8 +173,10 @@ describe("GET /api/stops/:id", () => {
       {
         id: "B1000",
         shortName: "SUNWAY LINE",
+        longName: "BRT USJ 7 - BRT Setia Jaya",
         color: "21618C",
         textColor: "FFFFFF",
+        mode: "bus",
       },
     ]);
   });

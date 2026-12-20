@@ -2,7 +2,7 @@ export function About() {
   return (
     <main className="screen" id="main">
       <a className="back-link" href="#/">
-        ← Pinned stops
+        ← Favourite stops
       </a>
       <h1 className="screen-title">About</h1>
 
@@ -28,7 +28,7 @@ export function About() {
       <section className="about-section">
         <h2 className="about-heading">Offline and last known arrivals</h2>
         <p className="about-body">
-          Pinned stops and arrivals you have opened are cached for offline use.
+          Favourite stops and arrivals you have opened are cached for offline use.
           Arrivals older than 10 minutes are shown as last known with their age,
           never as a ticking countdown, so a stale answer is not presented as
           live.
