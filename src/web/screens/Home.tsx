@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StopCard } from "../components/StopCard.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { useDebouncedValue } from "../hooks.ts";
@@ -8,8 +8,9 @@ import { SEARCH_DEBOUNCE_MS, searchQueryOptions } from "../queries.ts";
 export function Home() {
   const { favourites, isFavourite, toggleFavourite } = useFavourites();
   const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
-  const searching = debounced.length > 0;
+  const searching = text.trim().length > 0;
   const query = useQuery(searchQueryOptions(debounced));
 
   return (
@@ -17,11 +18,12 @@ export function Home() {
       <h1 className="visually-hidden">
         {searching ? "Search stops" : "Pinned stops"}
       </h1>
-      <div className="field">
+      <div className="field search-field">
         <label className="visually-hidden" htmlFor="home-stop-search">
           Search stops
         </label>
         <input
+          ref={inputRef}
           id="home-stop-search"
           type="search"
           value={text}
@@ -30,6 +32,32 @@ export function Home() {
           autoComplete="off"
           enterKeyHint="search"
         />
+        {text.length > 0 && (
+          <button
+            className="search-clear"
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setText("");
+              inputRef.current?.focus();
+            }}
+          >
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M3 3l10 10M13 3L3 13"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
       </div>
 
       {searching ? (

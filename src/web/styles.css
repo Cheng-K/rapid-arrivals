@@ -564,6 +564,46 @@ a {
   opacity: 1;
 }
 
+.search-field {
+  position: relative;
+}
+
+.search-field input {
+  padding-right: 48px;
+}
+
+.search-field input::-webkit-search-cancel-button,
+.search-field input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.search-clear {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--color-ink);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.search-clear:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
 .field input:focus {
   border-color: var(--color-ink);
   outline: 3px solid var(--color-focus);

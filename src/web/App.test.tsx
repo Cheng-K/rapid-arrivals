@@ -279,6 +279,35 @@ describe("search and favourites", () => {
     expect(await screen.findByRole("timer")).toHaveTextContent("3 min");
   });
 
+  test("clear button appears only when text exists, clears it and keeps focus", async () => {
+    installFetch();
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(
+      await screen.findByText("No stops pinned yet."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Clear search" }),
+    ).not.toBeInTheDocument();
+
+    const search = screen.getByLabelText("Search stops");
+    await user.type(search, "setia");
+    const clear = await screen.findByRole("button", {
+      name: "Clear search",
+    });
+    await user.click(clear);
+
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(
+      screen.queryByRole("button", { name: "Clear search" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText("No stops pinned yet."),
+    ).toBeInTheDocument();
+  });
+
   test("a search failure names the problem and recovers on Retry", async () => {
     let searchCalls = 0;
     vi.stubGlobal(
