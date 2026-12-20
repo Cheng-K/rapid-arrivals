@@ -44,6 +44,14 @@ project: **LRT, MRT and Monorail have no realtime feed.** The official docs say
 `rapid-rail-kl` has no stable realtime feed; the endpoint does not merely
 degrade, it is absent.
 
+**Rail static re-verified 2026-12-20.** `gtfs-static/prasarana/?category=rapid-rail-kl`
+returns `302` → S3 `prasarana/gtfs_rapid_rail_kl.zip` (80,964 B, Last-Modified
+2026-12-19). It carries 8 routes (AGL/KJL/SPL/SAL LRT, KGL/PYL MRT, MRL Monorail,
+BRT Sunway), 48 trips, 187 stops, 1,122 `stop_times` rows and 106 `frequencies`
+rows, with no `calendar_dates.txt` and `calendar.txt` ending `20261231`. Rail
+times use single-digit hours (`6:00:00`). The realtime endpoint still returns
+**404**.
+
 The 100 vehicles reported for `mrtfeeder` at 23:30 local is implausible for that
 hour. Treat it as evidence that the feed includes last-known positions for
 vehicles that are no longer moving, and filter on `timestamp` age (see §7).
@@ -142,9 +150,9 @@ frequencies.txt weekday_S1040_S104002_0,06:00:00,19:30:00,1800,0
 shapes.txt     U222002,3.228029547,101.745625356,1
 ```
 
-### Schema variance between the two feeds
+### Schema variance between the static feeds
 
-**The two archives do not share a schema.** Every parser must be header-driven,
+**The static archives do not share a schema.** Every parser must be header-driven,
 never positional — note that `trips.txt` even reorders its columns.
 
 | File | `rapid-bus-kl` header | `rapid-bus-mrtfeeder` header |
@@ -155,6 +163,16 @@ never positional — note that `trips.txt` even reorders its columns.
 | `trips.txt` | `route_id,service_id,trip_id,shape_id,trip_headsign,direction_id` | `route_id,service_id,trip_id,trip_headsign,direction_id,shape_id` — **reordered** |
 | `shapes.txt` | `shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence` | adds **`shape_dist_traveled`** |
 | `stop_times.txt` | `trip_id,arrival_time,departure_time,stop_id,stop_sequence,stop_headsign` | adds **`shape_dist_traveled`** |
+
+`rapid-rail-kl` keeps the canonical columns but adds extra ones that are dropped
+(`route_desc`, `category`, `status`; `category`, `geometry`, `isOKU`, `search` in
+stops; `route_id`, `direction_id` in `stop_times`). It has `agency_id=rapidrail`,
+real route colours and short names, no `stop_code`/`stop_desc`, no
+`shape_dist_traveled` in shapes or `stop_times`, no `calendar_dates.txt`, and 106
+`frequencies.txt` rows without an `exact_times` column. Its `calendar.txt` ends
+`20261231`, and its times use single-digit hours (`6:00:00`). The zip also
+carries `__MACOSX/._*` AppleDouble entries that must be skipped before CSV
+parsing.
 
 Consequences, each of which changes the design:
 
@@ -179,20 +197,21 @@ Consequences, each of which changes the design:
   first/last stop names is needed for roughly half of rapid-bus-kl trips and for
   none of mrtfeeder's. Prefer the upstream value when present and derive only as
   a fallback — deriving unconditionally would discard good data.
-- **mrtfeeder has `calendar_dates.txt`; rapid-bus-kl does not.** The 7 rows are
-  `exception_type = 2` (service *removed*) for dates including 2026-12-25 and
-  2027-01-01. So holiday exceptions are modelled for mrtfeeder and not for
-  rapid-bus-kl. The honest statement is *per-feed*, not global: rapid-bus-kl will
-  show weekday service on a public holiday; mrtfeeder will correctly show none
-  where an exception exists.
-- **The two feeds are on opposite sides of the schedule/frequency split.**
+- **mrtfeeder has `calendar_dates.txt`; rapid-bus-kl and rail do not.** The 7
+  rows are `exception_type = 2` (service *removed*) for dates including
+  2026-12-25 and 2027-01-01. So holiday exceptions are modelled for mrtfeeder and
+  not for the other feeds. The honest statement is *per-feed*, not global:
+  rapid-bus-kl and rail will show weekday service on a public holiday; mrtfeeder
+  will correctly show none where an exception exists.
+- **The bus feeds are on opposite sides of the schedule/frequency split.**
   rapid-bus-kl is headway-based (`frequencies.txt` with `exact_times = 0` on
   2,116 of 2,119 trips), so its `stop_times` are a travel-time *template* whose
   absolute offset is not authoritative. mrtfeeder has **no `frequencies.txt`**
   and 175,812 `stop_times` rows across 6,291 trips — it is genuinely
-  schedule-based. **So the no-live-data fallback must differ per feed:** a headway
-  window ("every 30 min, 06:00–19:30") for rapid-bus-kl, and real scheduled
-  departure times for mrtfeeder.
+  schedule-based. All 48 rail trips also use `frequencies.txt` headway windows,
+  so rail joins rapid-bus-kl on the headway side. **So the no-live-data fallback
+  must differ per feed:** a headway window ("every 30 min, 06:00–19:30") for
+  rapid-bus-kl and rail, and real scheduled departure times for mrtfeeder.
 - **mrtfeeder's `calendar.txt` is narrowly time-boxed** — services
   `26103001` (2026-12-08 → 2027-01-15) and `26103003` (2026-12-12 →
   2027-01-10) — versus rapid-bus-kl's 2020-04-01 → 2027-03-31. **mrtfeeder data
@@ -200,10 +219,12 @@ Consequences, each of which changes the design:
   arrivals silently go dark while rapid-bus-kl keeps working. This makes the
   daily re-import a correctness requirement, not housekeeping, and makes
   "no service days match today" a state the app must detect and report.
-- **ID namespaces do not collide.** Verified by set intersection across both
-  archives: `route_id` 139 vs 91, overlap **0**; `stop_id` 4,109 vs 2,119,
-  overlap **0**; `trip_id` 2,119 vs 6,291, overlap **0**; `shape_id` 173 vs 92,
-  overlap **0**. This is what makes merging the two feeds into a single TransitClock
+- **ID namespaces do not collide.** Verified by set intersection across the two
+  bus archives (2026-12-08): `route_id` 139 vs 91, overlap **0**; `stop_id` 4,109
+  vs 2,119, overlap **0**; `trip_id` 2,119 vs 6,291, overlap **0**; `shape_id` 173
+  vs 92, overlap **0**. Rail was checked against both fixtures on 2026-12-20:
+  `route_id` 8, `stop_id` 187, `trip_id` 48, `shape_id` 16, overlap **0** each.
+  This is what makes merging all three static feeds into a single TransitClock
   agency safe (§3).
 - Docs note ~2% of `rapid-bus-kl` trips are removed from `stop_times.txt` for
   operational reasons (list published as `problematic_trips.csv` on the same S3
@@ -272,7 +293,7 @@ Before choosing anything, these are foreclosed by the data:
   derived — by TheTransitClock (§3), not by upstream. It is still an estimate,
   and must still be labelled with its age and confidence.
 - **No live rail.** LRT/MRT/Monorail can only ever be schedule-based until
-  upstream ships the feed. Rail rows must carry a permanent "Scheduled" badge.
+  upstream ships the feed. Rail rows must carry a permanent schedule-only badge.
   Independently confirmed: the third-party Malaysia Transit API, which aggregates
   data.gov.my *and* operator feeds, also derives rail from timetables only —
   nobody has live Rapid Rail positions.
@@ -306,7 +327,7 @@ see "Deployment strategy" below for why that is not Fly.io.
 ```
                     ┌──────────────────────────── Node 24 (our code) ─────────────────────────┐
  api.data.gov.my    │                                                                        │
- ── 2 static zips ─►│  merge + normalise schema ──► one combined GTFS zip ──┐                │
+ ── 3 static zips ─►│  merge + normalise schema ──► one combined GTFS zip ──┐                │
     (daily)         │  (agency_id synthesised, columns aligned)             │                │
                     │                                                       │                │
  ── 2 VP feeds ────►│  poller (60 s, client-activity gated, 3.5/min gov)    │                │
@@ -403,14 +424,14 @@ backend; it changes what the backend does. Four jobs remain ours:
    two `FeedMessage`s is concatenating their entity lists and taking the newest
    header timestamp.
 2. **Static merge and schema normalisation.** TransitClock also wants one GTFS
-   zip, but our two archives have *different schemas* (§1). Our importer merges
-   them, synthesises the missing `agency_id` for mrtfeeder, and aligns columns.
-   Verified safe: `route_id`, `stop_id`, `trip_id` and `shape_id` have **zero**
-   overlap between the two feeds.
+   zip, but our three static archives have *different schemas* (§1). Our importer
+   merges them, synthesises the missing `agency_id` for mrtfeeder, and aligns
+   columns. Verified safe: `route_id`, `stop_id`, `trip_id` and `shape_id` have
+   **zero** overlap across the static feeds.
 3. **The scheduled / headway fallback.** TransitClock generates predictions for
    trips it has matched to a live vehicle. Our product requires an honest answer
-   when nothing is live — a headway window for rapid-bus-kl, real scheduled times
-   for mrtfeeder, and permanent "Scheduled" rows for rail. **Whether TransitClock
+   when nothing is live — a headway window for rapid-bus-kl and rail, real
+   scheduled times for mrtfeeder, and schedule-only rows for rail. **Whether TransitClock
    covers this is unverified** (open item 9); assume it does not, and keep a
    small schedule reader in our adapter for it.
 4. **Same-origin PWA serving, caching, and secret-keeping.** TransitClock's API
@@ -650,7 +671,7 @@ repository on 2026-12-08. Pin exact versions at implementation time.
 
 | Layer | Choice | Version | Why |
 | --- | --- | --- | --- |
-| Language | TypeScript | 7.0.2 | One language for our service and front end. The GTFS merge logic is field-name-heavy and the two archives have *different* schemas (§1), so types catch mix-ups that would otherwise be silent. |
+| Language | TypeScript | 7.0.2 | One language for our service and front end. The GTFS merge logic is field-name-heavy and the static archives have *different* schemas (§1), so types catch mix-ups that would otherwise be silent. |
 | Runtime | Node | 24 | Already installed locally; supported by every candidate host. |
 | HTTP server | Hono | 4.13.23 | Small, fast, first-class TypeScript. Express carries more than this needs. |
 | GTFS-RT codec | gtfs-realtime-bindings | 3.0.0 | The official bindings. Needed for both directions: decode the two upstream feeds and **re-encode** them into the single merged VehiclePositions message served at `/avl`. |
@@ -724,7 +745,7 @@ detect "no service day matches today" per feed and surface it, rather than
 returning an empty arrival list that looks like normal quiet hours.
 
 ```
-download 2 zips ──► verify each ──► unzip in memory ──► parse CSV header-driven
+download 3 zips ──► verify each ──► unzip in memory ──► parse CSV header-driven
       ──► normalise to one canonical schema ──► merge rows
       ──► write merged GTFS zip to a temp path
       ──► validate merged zip ──► hand to TransitClock GTFS import
@@ -737,15 +758,18 @@ no data; a failed run keeps yesterday's agency live and logs the failure.
 
 ### Parsing rules
 
-- **Header-driven, never positional.** The two archives reorder columns between
-  them — `trips.txt` is `...,shape_id,trip_headsign,direction_id` in one and
-  `...,trip_headsign,direction_id,shape_id` in the other. Positional parsing
+- **Header-driven, never positional.** The static archives reorder columns
+  between them — `trips.txt` is `...,shape_id,trip_headsign,direction_id` in one
+  and `...,trip_headsign,direction_id,shape_id` in the other. Positional parsing
   silently corrupts data here.
 - Read CSV with a real parser, not `split(',')`. Quoted fields containing commas
   occur in `stop_desc` and `route_long_name`.
+- Skip zip metadata entries (`__MACOSX/`, `._*`) before CSV parsing; the rail
+  archive includes AppleDouble junk that is not valid CSV.
 - Parse GTFS times as **seconds since midnight**, not as a time-of-day. Values
   legitimately exceed `24:00:00` for post-midnight service, and `23:22:25`
-  start times were observed in live data.
+  start times were observed in live data. Rail emits single-digit hours
+  (`6:00:00`), so accept one- or two-digit hours.
 - All date arithmetic in `Asia/Kuala_Lumpur`. Never let the container's timezone
   (UTC in most containers) decide what "today" means.
 - Trim whitespace and normalise case on `stop_name` for search, while preserving
@@ -753,26 +777,29 @@ no data; a failed run keeps yesterday's agency live and logs the failure.
 
 ### Normalisation rules (the merge contract)
 
-Each of these exists because the two archives disagree (§1). The canonical
+Each of these exists because the static archives disagree (§1). The canonical
 schema is the GTFS reference schema, and each feed is mapped into it:
 
 | Field | Rule |
 | --- | --- |
-| `agency.agency_id` | mrtfeeder has no `agency_id` column at all — synthesise a stable one (e.g. `rapidkl-mrtfeeder`) and keep rapid-bus-kl's `rapidkl`. Two agency rows survive the merge. |
-| `stops.stop_code` | Present for mrtfeeder (`PJ785`), absent for rapid-bus-kl. Emit the column for both; leave it empty where upstream has none. TransitClock's `/command/predictions` accepts either stop ID or stop code, so keeping it is useful, not cosmetic. |
-| `stops.stop_desc` | Present for rapid-bus-kl, absent for mrtfeeder. Same treatment — emit for both. Search must not assume either column is populated. |
-| `routes.route_color` / `route_text_color` | rapid-bus-kl has real values; mrtfeeder has no colour columns. Emit empty for mrtfeeder and require the UI to have a fallback palette. |
+| `agency.agency_id` | mrtfeeder has no `agency_id` column at all — synthesise a stable one (e.g. `rapidkl-mrtfeeder`) and keep rapid-bus-kl's `rapidkl` and rail's `rapidrail`. Three agency rows survive the merge. |
+| `stops.stop_code` | Present for mrtfeeder (`PJ785`), absent for rapid-bus-kl and rail. Emit the column for all feeds; leave it empty where upstream has none. TransitClock's `/command/predictions` accepts either stop ID or stop code, so keeping it is useful, not cosmetic. |
+| `stops.stop_desc` | Present for rapid-bus-kl, absent for mrtfeeder and rail. Same treatment — emit for all feeds. Search must not assume either column is populated. |
+| `routes.route_color` / `route_text_color` | rapid-bus-kl and rail have real values; mrtfeeder has no colour columns. Emit empty for mrtfeeder and require the UI to have a fallback palette. |
 | `routes.route_short_name` | Empty for mrtfeeder, whose route name lives in `route_long_name` (`T117`). Resolve to a single display name at merge time: prefer `route_short_name`, fall back to `route_long_name`. |
-| `shapes.shape_dist_traveled` | Present for mrtfeeder, absent for rapid-bus-kl. Compute the cumulative haversine distance for rapid-bus-kl and emit the column for both, so downstream sees one shape. Preserve mrtfeeder's upstream values rather than recomputing them. |
+| `shapes.shape_dist_traveled` | Present for mrtfeeder, absent for rapid-bus-kl and rail. Compute the cumulative haversine distance where absent and emit the column for all feeds. Preserve mrtfeeder's upstream values rather than recomputing them. |
 | `stop_times.shape_dist_traveled` | Same treatment. |
 | `trips.trip_headsign` | 48% empty for rapid-bus-kl, 0% empty for mrtfeeder. Keep upstream values where present; derive from first/last stop names only as a fallback. |
-| `calendar_dates.txt` | Absent for rapid-bus-kl, 7 rows for mrtfeeder. Emit the file with mrtfeeder's rows and none for rapid-bus-kl, and record per-feed that holiday exceptions exist for one and not the other. |
-| `frequencies.txt` | Present for rapid-bus-kl (2,116 rows, all `exact_times = 0`), absent for mrtfeeder. Emit rapid-bus-kl's rows; mrtfeeder contributes none, which is what makes it schedule-based. |
+| `calendar_dates.txt` | Absent for rapid-bus-kl and rail, 7 rows for mrtfeeder. Emit the file with mrtfeeder's rows and none for the others, and record per-feed that holiday exceptions exist for one and not the others. |
+| `frequencies.txt` | Present for rapid-bus-kl (2,116 rows, all `exact_times = 0`) and rail (106 rows, no `exact_times` column), absent for mrtfeeder. Emit rapid-bus-kl's and rail's rows; mrtfeeder contributes none, which is what makes it schedule-based. |
+| GTFS time format | Accept one- or two-digit hours (`6:00:00` in rail, `24:00:00` for post-midnight). |
+| Zip entries | Skip `__MACOSX/` and `._*` metadata files before parsing. |
 | Column order | Emit in GTFS reference order regardless of input order. |
 
-**Merge safety is verified, not assumed.** Set intersection across both archives
-on 2026-12-08: `route_id` 0 overlap, `stop_id` 0 overlap, `trip_id` 0 overlap,
-`shape_id` 0 overlap. Re-assert this in CI on every import — if upstream ever
+**Merge safety is verified, not assumed.** Set intersection across the two bus
+archives on 2026-12-08: `route_id` 0 overlap, `stop_id` 0 overlap, `trip_id` 0
+overlap, `shape_id` 0 overlap. Rail was checked against both on 2026-12-20: 0
+overlap on all four keys. Re-assert this in CI on every import — if upstream ever
 introduces a collision, the merge must fail loudly rather than silently overwrite
 one feed's rows with another's.
 
@@ -782,9 +809,10 @@ TransitClock answers "when is the next live vehicle". Our product also needs an
 honest answer when nothing is live, which is the common case at quiet hours. From
 the merged zip the adapter loads only:
 
-- `frequencies.txt` → headway windows per trip, for rapid-bus-kl
+- `frequencies.txt` → headway windows per trip, for rapid-bus-kl and rail
 - `stop_times.txt` + `calendar.txt` + `calendar_dates.txt` → next scheduled
-  departure per stop, for mrtfeeder and for rail
+  departure per stop, for mrtfeeder (and the rail template trips behind its
+  headway windows)
 - `stops.txt` / `routes.txt` → display names, codes and colours for search
 
 These are small in-memory maps keyed by `stop_id`, not a database. Everything
@@ -921,8 +949,8 @@ Notes from reading the API source:
 **The scheduled / headway fallback stays ours.** TransitClock generates
 predictions for trips it has matched to a live vehicle. Our product requires an
 honest answer when nothing is live — a headway window for rapid-bus-kl, real
-scheduled departures for mrtfeeder, and permanent "Scheduled" rows for rail.
-Whether TransitClock's `/command/predictions` returns anything at all for an
+scheduled departures for mrtfeeder, and permanent schedule-only headway rows for
+rail. Whether TransitClock's `/command/predictions` returns anything at all for an
 unmatched stop is **unverified** (open item 9); assume it returns nothing, and
 have the adapter fall back to the in-memory schedule maps from §5. The merged
 output is then sorted with live rows first, exactly as the original design
@@ -930,7 +958,7 @@ specified, and every row still carries `provenance` and `ageSec`.
 
 **Accuracy must be measured, not assumed.** TransitClock is proven on agency AVL
 feeds in the US and Europe. Whether its `SpatialMatcher` copes with this dataset
-— 48% missing headsigns on one feed, two feeds with different shape conventions
+— 48% missing headsigns on one feed, static feeds with different shape conventions
 merged into one agency, sparse late-night coverage — is unknown. The Phase 2
 real-world verification step is therefore a gate, not a formality: compare
 predicted against actual arrival for a sample of buses at different hours, and
@@ -990,9 +1018,10 @@ on today's resolved service day (from `service_days`, in MYT).
   `scheduled_headway`. **Do not synthesise a specific minute.** With 2,116 of
   2,119 trips headway-based this is the common case for buses at quiet hours,
   and inventing "14 min" from a 30-minute headway is exactly the fabrication the
-  product principles forbid.
-- Otherwise (fixed-schedule trip, e.g. KTMB or future rail): report the next
-  `arrival_sec` after now as provenance `scheduled`.
+  product principles forbid. All 48 rail trips are frequency-based too and take
+  this branch.
+- Otherwise (fixed-schedule trip, e.g. KTMB): report the next `arrival_sec` after
+  now as provenance `scheduled`.
 - Outside the frequency window: the route is not running. Say so; do not list it.
 
 **Step 3 — merge and present.** Sort by predicted arrival time with
@@ -1003,8 +1032,9 @@ Dedupe by `route_id + direction_id` keeping the soonest. Cap at 6.
 `{ provenance: 'live' | 'scheduled' | 'scheduled_headway', age_sec, ... }`. The
 front end is required to render the badge. A row without provenance is a bug.
 
-**Rail:** `rapid-rail-kl` is static-only, so every rail row takes Branch B. The
-badge is permanent by construction, not by convention.
+**Rail:** `rapid-rail-kl` is static-only, so every rail row takes Branch B. Its
+timings are `frequencies.txt` headway windows, so rail rows render as
+`scheduled_headway` with permanent provenance by construction, not by convention.
 
 ### Why this is risky, stated plainly
 
@@ -1169,14 +1199,14 @@ TDD throughout, per the standing project convention: write the failing test
 first for each unit below.
 
 The hard logic is no longer ours — TransitClock owns prediction. What remains and
-must be tested is the **merge** (two differently-shaped archives into one) and the
+must be tested is the **merge** (three differently-shaped archives into one) and the
 **adapter** (TransitClock's response into our envelope, plus the scheduled
 fallback). Both must be tested against **recorded real fixtures**, not synthetic
 data: synthetic GTFS hides exactly the schema variance that caused the corrections
 in §1.
 
 - **Fixture capture.** A small script saves real upstream protobuf responses and
-  both real static archives into `test/fixtures/`, committed to the repo.
+  the real static archives (including `rapid-rail-kl`) into `test/fixtures/`, committed to the repo.
   Deterministic tests replay them with a frozen clock. Capture each realtime feed
   once at peak hour and once late at night — counts differ by an order of
   magnitude (22 vs 100 observed at 23:30).
@@ -1185,7 +1215,8 @@ in §1.
   rapid-bus-kl, missing `route_color`, `route_long_name` fallback for the display
   name, computed `shape_dist_traveled` for rapid-bus-kl and preserved upstream
   values for mrtfeeder, header-driven (not positional) parsing of the reordered
-  `trips.txt`, GTFS times past `24:00:00`, quoted commas.
+  `trips.txt`, GTFS times past `24:00:00`, single-digit-hour rail times,
+  `__MACOSX/` zip metadata skipped, quoted commas.
 - **Unit: merge safety.** The zero-overlap assertion on `route_id`, `stop_id`,
   `trip_id`, `shape_id` runs as a test on every import and **fails loudly** if
   upstream ever introduces a collision.
@@ -1203,7 +1234,8 @@ in §1.
 - **Unit: adapter + fallback.** TransitClock returns predictions → live rows with
   provenance and age. TransitClock returns nothing → headway window for a
   rapid-bus-kl stop, scheduled times for an mrtfeeder stop, and never a fabricated
-  minute. Rail always yields `scheduled`. Live rows sort above scheduled ones.
+  minute. Rail yields `scheduled_headway` windows (all 48 trips have
+  `frequencies.txt` rows). Live rows sort above scheduled ones.
 - **Unit: service day.** MYT date resolution across midnight and against a UTC
   container clock — the most likely source of a "wrong day" bug. Plus the
   mrtfeeder calendar-expiry case: when no service day matches today, the app
