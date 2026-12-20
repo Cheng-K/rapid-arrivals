@@ -9,11 +9,15 @@ export interface Stop {
   lon: number;
 }
 
+export type RouteMode = "bus" | "lrt" | "mrt" | "mrl" | "brt";
+
 export interface RouteSummary {
   id: string;
   shortName: string;
+  longName: string;
   color: string;
   textColor: string;
+  mode: RouteMode;
 }
 
 export interface GtfsIndex {
@@ -44,8 +48,10 @@ export function buildIndex(
       {
         id: row.route_id,
         shortName: row.route_short_name,
+        longName: row.route_long_name,
         color: row.route_color,
         textColor: row.route_text_color,
+        mode: routeMode(row.category),
       },
     ]),
   );
@@ -81,6 +87,31 @@ export function buildIndex(
     },
     importedAt,
   };
+}
+
+const RAIL_MODES = new Set(["lrt", "mrt", "mrl", "brt"]);
+
+function routeMode(category: string): RouteMode {
+  const mode = category.trim().toLowerCase();
+
+  return RAIL_MODES.has(mode) ? (mode as RouteMode) : "bus";
+}
+
+export function routesForStop(
+  index: GtfsIndex,
+  stopId: string,
+): RouteSummary[] {
+  return (index.routeIdsByStop.get(stopId) ?? [])
+    .map((id) => index.routeById.get(id))
+    .filter((route) => route !== undefined)
+    .sort(
+      (left, right) =>
+        Number(left.mode === "bus") - Number(right.mode === "bus") ||
+        left.shortName.localeCompare(right.shortName, undefined, {
+          numeric: true,
+        }) ||
+        left.id.localeCompare(right.id),
+    );
 }
 
 export function searchStops(

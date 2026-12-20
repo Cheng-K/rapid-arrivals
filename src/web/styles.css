@@ -662,6 +662,75 @@ a {
   letter-spacing: 0.05em;
 }
 
+.result-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.route-mode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mode-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.mode-label {
+  flex: none;
+  color: var(--color-ink-muted);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.route-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-badge {
+  display: inline-block;
+  max-width: 7.5rem;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-line-name {
+  min-width: 0;
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.route-more {
+  flex: none;
+  color: var(--color-ink-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .button {
   appearance: none;
   min-width: 4.75rem;

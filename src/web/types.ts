@@ -1,3 +1,14 @@
+export type RouteMode = "bus" | "lrt" | "mrt" | "mrl" | "brt";
+
+export interface StopRoute {
+  id: string;
+  shortName: string;
+  longName: string;
+  color: string;
+  textColor: string;
+  mode: RouteMode;
+}
+
 export interface Stop {
   id: string;
   name: string;
@@ -6,6 +17,7 @@ export interface Stop {
   lat: number;
   lon: number;
   distanceM?: number;
+  routes?: StopRoute[];
 }
 
 export interface Arrival {

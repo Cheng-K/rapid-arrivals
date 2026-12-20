@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { StopCard } from "../components/StopCard.tsx";
+import { StopRoutes } from "../components/StopRoutes.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { useDebouncedValue } from "../hooks.ts";
 import { SEARCH_DEBOUNCE_MS, searchQueryOptions } from "../queries.ts";
@@ -95,7 +96,10 @@ export function Home() {
                     >
                       {stop.name}
                     </a>
-                    <span className="result-code">{stop.code}</span>
+                    {stop.code && (
+                      <span className="result-code">{stop.code}</span>
+                    )}
+                    <StopRoutes routes={stop.routes} />
                   </div>
                   <button
                     className={pinned ? "button button-quiet" : "button"}
