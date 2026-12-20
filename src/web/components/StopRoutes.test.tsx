@@ -1,9 +1,26 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
+import type { IconType } from "react-icons";
+import {
+  FaBus,
+  FaTrain,
+  FaTrainSubway,
+  FaTrainTram,
+} from "react-icons/fa6";
 import { describe, expect, test } from "vitest";
 import type { StopRoute } from "../types";
 import { StopRoutes } from "./StopRoutes";
+
+function iconPath(Icon: IconType) {
+  const { container } = render(<Icon />);
+  return container.querySelector("path")?.getAttribute("d");
+}
+
+function renderedModeIconPath(route: StopRoute) {
+  const { container } = render(<StopRoutes routes={[route]} />);
+  return container.querySelector(".mode-icon svg path")?.getAttribute("d");
+}
 
 const busRoute = (shortName: string): StopRoute => ({
   id: `bus-${shortName}`,
@@ -73,5 +90,24 @@ describe("StopRoutes", () => {
     expect(screen.getByText("MRT")).toBeInTheDocument();
     expect(screen.getByText("MONORAIL")).toBeInTheDocument();
     expect(screen.getByText("MRL")).toBeInTheDocument();
+  });
+
+  test("maps each mode to its Font Awesome 6 glyph", () => {
+    expect(renderedModeIconPath(busRoute("151"))).toBe(iconPath(FaBus));
+
+    const brtRoute: StopRoute = {
+      ...railRoute("brt", "BRT"),
+      longName: "BRT Line",
+    };
+    expect(renderedModeIconPath(brtRoute)).toBe(iconPath(FaBus));
+    expect(renderedModeIconPath(railRoute("lrt", "KJL"))).toBe(
+      iconPath(FaTrain),
+    );
+    expect(renderedModeIconPath(railRoute("mrt", "KGL"))).toBe(
+      iconPath(FaTrainSubway),
+    );
+    expect(renderedModeIconPath(railRoute("mrl", "MRL"))).toBe(
+      iconPath(FaTrainTram),
+    );
   });
 });

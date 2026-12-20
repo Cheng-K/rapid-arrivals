@@ -1,3 +1,5 @@
+import { FaBus, FaTrain, FaTrainSubway, FaTrainTram } from "react-icons/fa6";
+import type { IconType } from "react-icons";
 import { blockColors } from "../format.ts";
 import type { RouteMode, StopRoute } from "../types.ts";
 
@@ -7,6 +9,14 @@ const MODE_LABELS: Record<RouteMode, string> = {
   mrt: "MRT",
   mrl: "MONORAIL",
   brt: "BRT",
+};
+
+const MODE_ICONS: Record<RouteMode, IconType> = {
+  bus: FaBus,
+  lrt: FaTrain,
+  mrt: FaTrainSubway,
+  mrl: FaTrainTram,
+  brt: FaBus,
 };
 const BUS_LIMIT = 4;
 const RAIL_LIMIT = 2;
@@ -100,73 +110,11 @@ function RouteBadge({ route }: { route: StopRoute }) {
 }
 
 function ModeGlyph({ mode }: { mode: RouteMode }) {
+  const Icon = MODE_ICONS[mode];
+
   return (
     <span className="mode-icon" aria-hidden="true">
-      {mode === "bus" || mode === "brt" ? <BusGlyph /> : <RailGlyph />}
+      <Icon size={14} aria-hidden="true" focusable="false" />
     </span>
-  );
-}
-
-function BusGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect
-        x="3"
-        y="2"
-        width="10"
-        height="10"
-        rx="2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path d="M3 8h10" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M5.5 12v2M10.5 12v2"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function RailGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect
-        x="3.5"
-        y="1.75"
-        width="9"
-        height="9.5"
-        rx="2.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M5.5 5.75h5M5.5 8.25h5"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-      <path
-        d="M5.5 11.25 4 14.25M10.5 11.25 12 14.25M4.5 14.25h7"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
