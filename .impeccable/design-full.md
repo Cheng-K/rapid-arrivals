@@ -1,5 +1,5 @@
 ---
-name: my public tracker
+name: Rapid Arrivals
 description: A roadside timetable panel for Klang Valley arrivals — sunlight-first paper, midnight ink, and stamped provenance plates.
 colors:
   paper: "#f6f6f2"
@@ -135,7 +135,7 @@ components:
     padding: "4px 7px"
 ---
 
-# Design System: my public tracker
+# Design System: Rapid Arrivals
 
 ## Overview
 
@@ -254,7 +254,7 @@ Borders do the structural work: 1px hairlines (#cbcec6) outline cards and divide
 ### Header strip
 A sticky masthead closed by the heavy ink rule.
 - **Shape:** full column width, paper fill, 2px ink bottom border, 36px-minimum controls.
-- **Brand:** lowercase "my public tracker", 800 weight, 1.05rem, -0.015em tracking; hover underlines at 2px with a 4px offset.
+- **Brand:** "Rapid Arrivals", 800 weight, 1.05rem, -0.015em tracking; hover underlines at 2px with a 4px offset.
 - **Meta:** "KL · Fri 18 Dec" in 0.76rem/600 muted ink with tabular numerals, never wrapped.
 - **Search action:** ink-filled rectangle, paper text, 0.7rem/800 uppercase, 0.09em tracking, padding 6px 11px, 4px radius, 150ms ease-out transition; hover flips to transparent with ink text and a 1.5px inset ink ring.
 

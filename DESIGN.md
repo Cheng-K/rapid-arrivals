@@ -1,5 +1,5 @@
 ---
-name: my public tracker
+name: Rapid Arrivals
 description: A roadside timetable panel for Klang Valley arrivals — sunlight-first paper, midnight ink, stamped provenance plates, and last-known demotion.
 colors:
   paper: "#f6f6f2"
@@ -147,10 +147,10 @@ components:
     padding: "4px 6px"
 ---
 
-# Design System: my public tracker
+# Design System: Rapid Arrivals
 
 <!-- impeccable:design-map -->
-Name: my public tracker
+Name: Rapid Arrivals
 Colors: primary: ink #14212b; secondary: live #0b6b4b; tertiary: focus #0f5f8f; neutral: paper #f6f6f2; secondary: scheduled #8a4b08; secondary: headway #24506e; neutral: sheet #fcfcf8 (+5 more in the sidecar)
 Fonts: Overpass (display, countdown, headline, title, body, button, label, caption)
 Spacing: micro 4px, tight 8px, row 11px, stack 14px, gutter clamp(14px, 4vw, 22px)

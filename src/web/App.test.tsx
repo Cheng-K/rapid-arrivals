@@ -212,7 +212,7 @@ describe("search and favourites", () => {
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("link", { name: /my public tracker/i }),
+      screen.getByRole("link", { name: /rapid arrivals/i }),
     );
     expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("3 min");

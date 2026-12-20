@@ -1,4 +1,4 @@
-# my-public-tracker
+# Rapid Arrivals
 
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.

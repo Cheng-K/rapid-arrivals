@@ -4,7 +4,7 @@ export function Header() {
   return (
     <header className="site-header">
       <a className="brand" href="#/">
-        my public tracker
+        Rapid Arrivals
       </a>
       <div className="header-end">
         <span className="header-date">{formatHeaderDate(new Date())}</span>

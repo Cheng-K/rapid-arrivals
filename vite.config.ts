@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "auto",
       manifest: {
-        name: "my public tracker",
-        short_name: "my tracker",
+        name: "Rapid Arrivals",
+        short_name: "Rapid Arrivals",
         description:
           "When your next Klang Valley bus or train is actually arriving.",
         lang: "en",

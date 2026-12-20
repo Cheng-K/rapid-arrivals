@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-export const FAVOURITES_KEY = "my-public-tracker:favourites";
+export const FAVOURITES_KEY = "rapid-arrivals:favourites";
 
 interface FavouritesContextValue {
   favourites: string[];
