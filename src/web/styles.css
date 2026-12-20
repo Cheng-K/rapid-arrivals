@@ -367,8 +367,6 @@ a {
 .leader {
   flex: 1 1 12px;
   min-width: 12px;
-  align-self: center;
-  border-bottom: 2px dotted var(--color-rule-strong);
 }
 
 .countdown {
