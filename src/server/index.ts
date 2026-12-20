@@ -93,6 +93,7 @@ const server = serve({
     {
       rateLimit: createRateLimiter(),
       trustProxy: process.env.TRUST_PROXY === "1",
+      staticRoot: "./dist",
     },
   ).fetch,
   port,

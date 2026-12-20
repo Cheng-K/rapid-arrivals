@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { nearestStops, searchStops } from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
@@ -23,6 +24,7 @@ export interface RealtimeHandlers {
 export interface AppOptions {
   rateLimit?: RateLimiter;
   trustProxy?: boolean;
+  staticRoot?: string;
 }
 
 export function createApp(
@@ -131,6 +133,10 @@ export function createApp(
 
     return c.json({ stop, routes });
   });
+
+  if (options?.staticRoot) {
+    app.use("/*", serveStatic({ root: options.staticRoot }));
+  }
 
   return app;
 }

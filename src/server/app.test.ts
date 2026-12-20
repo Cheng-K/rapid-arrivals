@@ -1,6 +1,13 @@
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { parseTable } from "../shared/gtfs/csv";
 import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
 import { readZipEntries } from "../shared/gtfs/zip";
@@ -272,6 +279,48 @@ describe("realtime routes", () => {
       provenance: "scheduled_headway",
       headwaySec: 360,
     });
+  });
+});
+
+describe("static front end", () => {
+  let root: string;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "tracker-dist-"));
+    writeFileSync(
+      join(root, "index.html"),
+      "<!doctype html><title>Rapid Arrivals</title>",
+    );
+    mkdirSync(join(root, "assets"));
+    writeFileSync(join(root, "assets", "app.js"), "console.log('app');");
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const staticApp = () => createApp(index, undefined, { staticRoot: root });
+
+  test("serves index.html at /", async () => {
+    const response = await staticApp().request("/");
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Rapid Arrivals");
+  });
+
+  test("serves built assets with a JavaScript content type", async () => {
+    const response = await staticApp().request("/assets/app.js");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(await response.text()).toBe("console.log('app');");
+  });
+
+  test("keeps API routes working alongside static files", async () => {
+    const response = await staticApp().request("/api/health");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
   });
 });
 

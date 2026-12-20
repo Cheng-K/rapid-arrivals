@@ -15,6 +15,7 @@
     "capture": "node scripts/capture-fixtures.ts",
     "merge": "node scripts/merge-static.ts",
     "dev": "node --env-file-if-exists=.env --watch src/server/index.ts",
+    "start": "node src/server/index.ts",
     "dev:web": "vite",
     "build": "vite build",
     "preview": "vite preview"
