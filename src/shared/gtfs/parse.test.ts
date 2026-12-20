@@ -19,6 +19,10 @@ describe("parseGtfsTime", () => {
     expect(parseGtfsTime("25:30:00")).toBe(91800);
   });
 
+  test("accepts a single-digit hour from the rail feed", () => {
+    expect(parseGtfsTime("6:15:00")).toBe(22500);
+  });
+
   test("rejects a malformed time instead of guessing", () => {
     expect(() => parseGtfsTime("6:15")).toThrow();
   });
@@ -49,5 +53,14 @@ describe("readZipEntries + parseTable", () => {
     const truncated = fixture("rapid-bus-kl.zip").subarray(0, 1000);
 
     expect(() => readZipEntries(truncated)).toThrow();
+  });
+
+  test("ignores macOS resource-fork entries in the rail archive", () => {
+    const entries = readZipEntries(fixture("rapid-rail-kl.zip"));
+
+    expect(entries["routes.txt"]).toContain("route_id");
+    expect(
+      Object.keys(entries).filter((name) => name.startsWith("__MACOSX/")),
+    ).toEqual([]);
   });
 });
