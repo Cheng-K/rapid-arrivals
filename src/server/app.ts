@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { nearestStops, searchStops } from "./gtfs-index.ts";
+import { nearestStops, routesForStop, searchStops } from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
 import {
@@ -99,14 +99,21 @@ export function createApp(
         return c.json({ error: "lat and lon must be numbers" }, 400);
       }
 
-      return c.json({ stops: nearestStops(index, latitude, longitude, limit) });
+      return c.json({
+        stops: withRoutes(
+          index,
+          nearestStops(index, latitude, longitude, limit),
+        ),
+      });
     }
 
     if (!query) {
       return c.json({ error: "provide q, or lat and lon" }, 400);
     }
 
-    return c.json({ stops: searchStops(index, query, limit) });
+    return c.json({
+      stops: withRoutes(index, searchStops(index, query, limit)),
+    });
   });
 
   app.get("/api/stops/:id/arrivals", async (c) => {
@@ -127,11 +134,7 @@ export function createApp(
     const stop = index.stopById.get(c.req.param("id"));
     if (!stop) return c.json({ error: "stop not found" }, 404);
 
-    const routes = (index.routeIdsByStop.get(stop.id) ?? [])
-      .map((id) => index.routeById.get(id))
-      .filter((route) => route !== undefined);
-
-    return c.json({ stop, routes });
+    return c.json({ stop, routes: routesForStop(index, stop.id) });
   });
 
   if (options?.staticRoot) {
@@ -139,6 +142,16 @@ export function createApp(
   }
 
   return app;
+}
+
+function withRoutes<T extends { id: string }>(
+  index: GtfsIndex,
+  stops: T[],
+): (T & { routes: ReturnType<typeof routesForStop> })[] {
+  return stops.map((stop) => ({
+    ...stop,
+    routes: routesForStop(index, stop.id),
+  }));
 }
 
 function parseLimit(value: string | undefined): number {

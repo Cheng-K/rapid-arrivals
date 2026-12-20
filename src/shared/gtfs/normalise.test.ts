@@ -142,7 +142,19 @@ describe("normaliseFeed", () => {
       "route_type",
       "route_color",
       "route_text_color",
+      "category",
     ]);
+  });
+
+  test("keeps the rail category so LRT and MRT stay distinct", () => {
+    const railRoute = (id: string) =>
+      railTables["routes.txt"].find((row) => row.route_id === id);
+
+    expect(railRoute("KJ")?.category).toBe("LRT");
+    expect(railRoute("KGL")?.category).toBe("MRT");
+    expect(railRoute("MR")?.category).toBe("MRL");
+    expect(railRoute("BRT")?.category).toBe("BRT");
+    expect(klTables["routes.txt"][0]?.category).toBe("");
   });
 
   test("keeps the rail feed's agency, route names and colours", () => {

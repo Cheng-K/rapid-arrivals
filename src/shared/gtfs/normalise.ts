@@ -34,6 +34,7 @@ export const GTFS_COLUMNS: Record<string, string[]> = {
     "route_type",
     "route_color",
     "route_text_color",
+    "category",
   ],
   "trips.txt": [
     "route_id",

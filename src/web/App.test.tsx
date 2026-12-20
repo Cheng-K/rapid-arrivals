@@ -325,6 +325,82 @@ describe("search and favourites", () => {
     ).toBeInTheDocument();
   });
 
+  test("search results show mode-grouped lines for rail and bus stops", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url === "/api/health") return fakeResponse({ status: "ok" });
+        if (url.startsWith("/api/stops?q=")) {
+          return fakeResponse({
+            stops: [
+              {
+                id: "AG12",
+                name: "MIHARJA",
+                code: "",
+                desc: "",
+                lat: 3.120973,
+                lon: 101.717922,
+                routes: [
+                  {
+                    id: "AG",
+                    shortName: "AGL",
+                    longName: "Ampang Line",
+                    color: "e57200",
+                    textColor: "FFFFFF",
+                    mode: "lrt",
+                  },
+                ],
+              },
+              {
+                id: "1003247",
+                name: "KL52 MONORAIL CHOWKIT",
+                code: "KL52",
+                desc: "",
+                lat: 3.166,
+                lon: 101.694,
+                routes: [
+                  {
+                    id: "U1510",
+                    shortName: "151",
+                    longName: "Route 151",
+                    color: "006CFF",
+                    textColor: "FFFFFF",
+                    mode: "bus",
+                  },
+                  {
+                    id: "U1710",
+                    shortName: "171",
+                    longName: "Route 171",
+                    color: "006CFF",
+                    textColor: "FFFFFF",
+                    mode: "bus",
+                  },
+                ],
+              },
+            ],
+          });
+        }
+
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = renderApp();
+
+    await user.type(screen.getByLabelText("Search stops"), "ampang");
+
+    expect(await screen.findByText("MIHARJA")).toBeInTheDocument();
+    expect(screen.getByText("LRT")).toBeInTheDocument();
+    expect(screen.getByText("Ampang Line")).toBeInTheDocument();
+    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.getByText("BUS")).toBeInTheDocument();
+    expect(screen.getByText("151")).toBeInTheDocument();
+    expect(screen.getByText("171")).toBeInTheDocument();
+    expect(container.querySelectorAll(".result-code")).toHaveLength(1);
+  });
+
   test("a search failure names the problem and recovers on Retry", async () => {
     let searchCalls = 0;
     vi.stubGlobal(
