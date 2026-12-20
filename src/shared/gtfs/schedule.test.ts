@@ -169,6 +169,11 @@ describe("buildSchedule against the real merged archive", () => {
           agencyId: "rapidkl-mrtfeeder",
           tables: fixture("rapid-bus-mrtfeeder.zip"),
         },
+        {
+          name: "rail",
+          agencyId: "rapidrail",
+          tables: fixture("rapid-rail-kl.zip"),
+        },
       ]),
     );
   });
@@ -196,5 +201,20 @@ describe("buildSchedule against the real merged archive", () => {
     expect(rows.map((row) => row.etaSec)).toEqual(
       [...rows.map((row) => row.etaSec)].sort((a, b) => (a ?? 0) - (b ?? 0)),
     );
+  });
+
+  test("a rail stop reports its headway window, never a countdown", () => {
+    const rows = schedule.arrivalsAt("MR1", saturdayNoon);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      routeId: "MR",
+      routeShortName: "MRL",
+      provenance: "scheduled_headway",
+      etaSec: null,
+      headwaySec: 720,
+      windowStart: "06:00",
+      windowEnd: "23:30",
+    });
   });
 });

@@ -18,9 +18,9 @@ These block or gate later phases and cannot be done from inside the repository.
 | # | Task | Blocks | Notes |
 | --- | --- | --- | --- |
 | P1 | Confirm TransitClock after the Phase 0 spike | Phase 1 | **Changed twice.** Originally "register for a data.gov.my API token" — no such token exists (flat 4 req/min, verified 2026-12-07). Then "re-confirm hosting". Now: the project is **dormant since 2026-05-01, with zero tags and zero releases**, so we would pin a commit SHA and own all bug fixes ourselves in Java. Proceed if the spike shows good accuracy; fall back to Plan B (`docs/ARCHITECTURE.md` §6) if it does not. |
-| P2 | Pick a compose-capable host in or near Singapore | Phase 6 | **Changed twice.** TransitClock ships `docker-compose.yml` + `quickstart.sh`, and Fly.io has no native compose support — so a plain Docker VPS (Hetzner/DO/Vultr, SG region) is now recommended over Fly.io. See `docs/ARCHITECTURE.md` §3 "Deployment strategy". Singapore-adjacent still matters: upstream is served from a Cloudflare SIN PoP. Size the box from the Phase 0 measurement, not a guess. |
+| P2 | Pick a compose-capable host in or near Singapore | Phase 6 | **Changed twice.** TransitClock ships `docker-compose.yml` + `quickstart.sh`, and Fly.io has no native compose support — so a plain Docker VPS (Hetzner/DO/Vultr, SG region) is now recommended over Fly.io. See `docs/ARCHITECTURE.md` §3 "Deployment strategy". Singapore-adjacent still matters: upstream is served from a Cloudflare SIN PoP. Size the box from the Phase 0 measurement, not a guess. **Status 2026-12-20:** the Node app alone is deployed on Azure App Service (`LIVE_ENABLED=0`, no TransitClock); this prerequisite remains open for the TransitClock stack. |
 | P3 | Supply app icons, including maskable variants | Phase 5 | The only asset the build cannot generate. Needed for the PWA manifest and Android adaptive launchers. |
-| P4 | Buy a domain (now effectively required) | Phase 6 | **Changed.** A PWA needs HTTPS. Fly.io handed out a `*.fly.dev` hostname with TLS for free; a plain VPS does not. So a domain plus a TLS cert (Let's Encrypt via Caddy, Traefik or nginx) becomes a real task, not a cosmetic one. Cheap, but it must be decided before Phase 6. |
+| P4 | Buy a domain (now effectively required) | Phase 6 | **Changed.** A PWA needs HTTPS. Fly.io handed out a `*.fly.dev` hostname with TLS for free; a plain VPS does not. So a domain plus a TLS cert (Let's Encrypt via Caddy, Traefik or nginx) becomes a real task, not a cosmetic one. Cheap, but it must be decided before Phase 6. **Status 2026-12-20:** Azure App Service provides an HTTPS hostname for the current application-layer deployment; a custom domain is still open. |
 
 **No API key, token or registration of any kind is required to use data.gov.my.**
 The endpoints are open and CORS-enabled. What *is* required is an admin secret of
@@ -456,6 +456,21 @@ back until the next call.
 ---
 
 ## Phase 6 — Deploy
+
+**Status 2026-12-20: application layer deployed to Azure App Service with `LIVE_ENABLED=0` (scheduled/headway only, no TransitClock); the TransitClock stack, daily re-import, semantic health monitoring and remaining acceptance criteria are still open.**
+
+Landed: the Node app serves both `dist/` and `/api/*` from one origin; pushing
+to `main` triggers `.github/workflows/main_rapid-arrivals.yml`, which installs,
+builds, tests, runs `npm run merge -- --download` to create `.deploy/gtfs.zip`
+and deploys the artifact to Azure App Service. `LIVE_ENABLED=0` disables the
+60 s poller and all live predictions, so `/avl` returns 503 and arrivals are
+scheduled/headway rows only. Open: the compose-capable host with Postgres 17,
+Core JVM and Tomcat (prerequisite P2, still unselected); building the pinned
+TransitClock image; committing `.deploy/conf/*.xml`; the scheduled daily
+merge-and-reimport at 04:00 MYT and its failure report at `/api/feeds` and
+`/api/meta`; semantic health monitoring; the custom domain (prerequisite P4);
+the full-stack reboot, Postgres-recovery and Core-kill checks; and the
+deployed install over mobile data.
 
 **Tasks**
 

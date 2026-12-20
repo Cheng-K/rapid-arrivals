@@ -25,6 +25,10 @@ run as one `docker compose` stack on a Docker-capable VPS in or near Singapore,
 with only the Node app publicly reachable. Fly.io was dropped as the host because
 it has no native compose support.
 
+Current deployment (2026-12-20): only the Node app is deployed, to Azure App
+Service, with `LIVE_ENABLED=0` so it serves scheduled/headway rows only. The
+TransitClock stack is still to be deployed for live predictions.
+
 The user chose to self-host the engine rather than consume a third-party hosted
 API or build their own. The trade accepted: **we own and maintain that service** —
 four processes, our own image build from a pinned commit SHA (the project publishes
