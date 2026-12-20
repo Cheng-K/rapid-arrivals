@@ -557,6 +557,14 @@ prefer, per principle 3 in `PRODUCT.md`.
 
 ### Deployment strategy and what we now own
 
+**Current deployment (2026-12-20):** the Node app alone is deployed to Azure App
+Service, built and shipped from the GitHub `main` branch by
+`.github/workflows/main_rapid-arrivals.yml` (which runs `npm run merge --
+--download` to produce `.deploy/gtfs.zip`). It serves `dist/` and `/api/*` from
+one origin with `LIVE_ENABLED=0`: no poller, no TransitClock client and no live
+predictions, so arrivals are scheduled/headway rows only. The four-process plan
+below is still the target for live predictions.
+
 Adopting TransitClock changes deployment more than it changes code. We go from
 one stateless Node container to **four cooperating processes plus a build
 pipeline for a 155 MB Java repository that publishes no releases**.
@@ -1244,7 +1252,9 @@ in §1.
    for it. **Fly.io is no longer the recommendation either** — it has no native
    docker-compose support, and TransitClock ships compose plus `quickstart.sh`, so
    a plain Docker VPS in or near Singapore is the lower-impedance answer. See §3
-   "Deployment strategy". Cloudflare Workers is ruled out.
+   "Deployment strategy". Cloudflare Workers is ruled out. As of 2026-12-20 the
+   Node app is deployed on Azure App Service with `LIVE_ENABLED=0`, which covers
+   the application layer only, not the TransitClock stack.
 8. **Whether the ~6-request burst is stable.** The token-bucket behaviour observed
    in the burst test is undocumented and could change. The governor is set to
    3.5 req/min so nothing depends on it, but do not "optimise" by spending the

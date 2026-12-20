@@ -3,12 +3,14 @@
 A mobile-first PWA that tells you when your bus or train in the Klang Valley is
 actually arriving, built directly on Malaysia's open transit data.
 
-> **Status: backend, front-end MVP, PWA/offline and Phase 5 hardening implemented; accuracy gates open.**
-> Phases 0–5 are in place. Phase 4's deployed-install criterion and Lighthouse
-> audit still wait on Phase 6 (HTTPS/domain and same-origin serving of `dist/`);
-> Phase 5's daily-import failure reporting, like the Phase 1 import wiring, is
-> deferred to Phase 6; the Phase 0 and Phase 2 measured-accuracy gates are still
-> open. See
+> **Status: backend, front-end MVP, PWA/offline, Phase 5 hardening and the Phase 6 application layer deployed; accuracy gates open.**
+> Phases 0–5 are in place, and the Phase 6 application layer is deployed to
+> Azure App Service — one Node process serving `dist/` and `/api/*` from one
+> origin with `LIVE_ENABLED=0`, so only scheduled/headway rows are served and no
+> TransitClock runs. Still open: the self-hosted TransitClock stack for live
+> predictions, the scheduled daily re-import and its failure reporting, semantic
+> health monitoring, a custom domain, Phase 4's deployed-install criterion and
+> Lighthouse audit, and the Phase 0 and Phase 2 measured-accuracy gates. See
 > [docs/PLAN.md](docs/PLAN.md) for the build order and current status,
 > [DESIGN.md](DESIGN.md) for the visual system, and
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the verified API evidence
@@ -66,9 +68,12 @@ row counts — is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Architecture
 
-Two cooperating services on one Docker host in or near Singapore: our thin Node
-app, and a self-hosted [TheTransitClock](https://github.com/OneBusAway/trip-updates)
-stack that does the arrival prediction.
+The target architecture is two cooperating services on one Docker host in or
+near Singapore: our thin Node app, and a self-hosted
+[TheTransitClock](https://github.com/OneBusAway/trip-updates) stack that does the
+arrival prediction. Currently only the Node app is deployed (to Azure App
+Service) with `LIVE_ENABLED=0`; the TransitClock stack is still to be deployed
+for live predictions.
 
 ```
 data.gov.my ──2 static zips──►  merge + normalise schema ──► one GTFS zip ──┐
@@ -137,7 +142,7 @@ npm versions verified 2026-12-07; TransitClock facts verified from its repositor
 | TheTransitClock (GPL-3.0) | AVL → arrival prediction: spatial + temporal matching, Kalman filter, prediction generation |
 | PostgreSQL 17 | Its per-agency database |
 | JDK 21 + Tomcat | Its runtime, admin tools and REST API |
-| Hosting | A compose-capable Docker VPS, Singapore region (Fly.io has no native compose support) |
+| Hosting | Azure App Service for the current application-layer deployment (`LIVE_ENABLED=0`); a compose-capable Docker VPS, Singapore region, for the TransitClock stack (Fly.io has no native compose support) |
 
 No SQLite, no in-house ETA engine, no map library, no ORM, no auth, no push, no
 Redis — each cut deliberately, with reasons recorded in
@@ -168,6 +173,11 @@ npm run typecheck
 npm run lint
 npm run build        # production front-end bundle in dist/
 ```
+
+Production runs the same Node process serving `dist/` and the API on Azure App
+Service. Pushing to `main` triggers `.github/workflows/main_rapid-arrivals.yml`,
+which installs, builds, tests, runs `npm run merge -- --download` to produce
+`.deploy/gtfs.zip`, and deploys the artifact.
 
 Work is test-driven throughout: the failing test is written before the
 implementation for every unit. Phases 0 and 2 are **gates**: TransitClock's
