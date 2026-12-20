@@ -13,7 +13,7 @@ const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
 export interface RealtimeHandlers {
-  avl: () => Uint8Array;
+  avl?: () => Uint8Array;
   feeds: () => unknown;
   recordActivity: () => void;
   arrivals?: (stopId: string) => Promise<ArrivalRow[]>;
@@ -66,7 +66,7 @@ export function createApp(
   );
 
   app.get("/avl", (c) => {
-    if (!realtime) {
+    if (!realtime?.avl) {
       return c.json({ error: "realtime not configured" }, 503);
     }
 

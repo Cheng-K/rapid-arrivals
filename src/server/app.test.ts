@@ -234,6 +234,45 @@ describe("realtime routes", () => {
   test("503s on /avl when no poller is wired", async () => {
     expect((await get("/avl")).status).toBe(503);
   });
+
+  test("serves scheduled arrivals and 503s /avl when the live path is disabled", async () => {
+    const appWithoutPoller = createApp(index, {
+      avl: undefined,
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      arrivals: async () => [
+        {
+          routeId: "B1000",
+          routeShortName: "SUNWAY LINE",
+          routeColor: "21618C",
+          routeTextColor: "FFFFFF",
+          directionId: "0",
+          headsign: "Sunway",
+          provenance: "scheduled_headway" as const,
+          etaSec: null,
+          ageSec: null,
+          headwaySec: 360,
+          windowStart: "06:00",
+          windowEnd: "24:00",
+        },
+      ],
+    });
+
+    expect((await appWithoutPoller.request("/avl")).status).toBe(503);
+
+    const response = await appWithoutPoller.request(
+      "/api/stops/1005840/arrivals",
+    );
+    const body = (await response.json()) as {
+      arrivals: { provenance: string; headwaySec: number }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.arrivals[0]).toMatchObject({
+      provenance: "scheduled_headway",
+      headwaySec: 360,
+    });
+  });
 });
 
 describe("GET /api/stops/:id/arrivals", () => {

@@ -8,6 +8,7 @@ import { createGovernor } from "../shared/realtime/governor.ts";
 import { fetchUpstreamBytes, realtimeUrl } from "../shared/upstream.ts";
 import { arrivalsForStop } from "./adapter.ts";
 import { createApp } from "./app.ts";
+import { livePathEnabled } from "./config.ts";
 import { buildIndex } from "./gtfs-index.ts";
 import { createPollLoop } from "./lifecycle.ts";
 import { createLogger } from "./log.ts";
@@ -26,33 +27,38 @@ const tables = Object.fromEntries(
   Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
 );
 
+const liveEnabled = livePathEnabled(process.env);
 const now = () => Math.floor(Date.now() / 1000);
 const gate = createActivityGate(now);
-const poller = createPoller({
-  feeds: categories.map((category) => ({
-    name: category,
-    url: realtimeUrl(category),
-  })),
-  fetchFeed: fetchUpstreamBytes,
-  now,
-  gate,
-  governor: createGovernor(3.5, now),
-  logger,
-});
+const poller = liveEnabled
+  ? createPoller({
+      feeds: categories.map((category) => ({
+        name: category,
+        url: realtimeUrl(category),
+      })),
+      fetchFeed: fetchUpstreamBytes,
+      now,
+      gate,
+      governor: createGovernor(3.5, now),
+      logger,
+    })
+  : undefined;
 
-const pollLoop = createPollLoop({
-  intervalMs: pollIntervalMs,
-  pollOnce: () =>
-    poller.pollOnce().catch((error) => {
-      logger.error("poll loop failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }),
-});
+const pollLoop = poller
+  ? createPollLoop({
+      intervalMs: pollIntervalMs,
+      pollOnce: () =>
+        poller.pollOnce().catch((error) => {
+          logger.error("poll loop failed", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }),
+    })
+  : undefined;
 
 const schedule = buildSchedule(tables);
 const transitclock =
-  process.env.TRANSITCLOCK_URL && process.env.TRANSITCLOCK_KEY
+  liveEnabled && process.env.TRANSITCLOCK_URL && process.env.TRANSITCLOCK_KEY
     ? createTransitClockClient({
         baseUrl: process.env.TRANSITCLOCK_URL,
         apiKey: process.env.TRANSITCLOCK_KEY,
@@ -67,8 +73,8 @@ const server = serve({
   fetch: createApp(
     index,
     {
-      avl: poller.avl,
-      feeds: poller.feeds,
+      avl: poller?.avl,
+      feeds: () => poller?.feeds() ?? [],
       recordActivity: gate.record,
       arrivals: (stopId) =>
         arrivalsForStop(
@@ -76,7 +82,8 @@ const server = serve({
             schedule,
             transitclock,
             now: () => new Date(),
-            ageForVehicle: (vehicleId) => poller.vehicleAge(vehicleId, now()),
+            ageForVehicle: (vehicleId) =>
+              poller?.vehicleAge(vehicleId, now()) ?? null,
             routeColors: (routeId) => index.routeById.get(routeId),
           },
           stopId,
@@ -95,6 +102,7 @@ logger.info("server listening", {
   port,
   zipPath,
   feeds: categories.length,
+  liveEnabled,
   pollIntervalSec: pollIntervalMs / 1000,
   transitclock: Boolean(transitclock),
 });
@@ -113,7 +121,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   hardExit.unref();
 
   try {
-    await pollLoop.stop();
+    await pollLoop?.stop();
   } catch (error) {
     logger.error("poll loop stop failed", {
       error: error instanceof Error ? error.message : String(error),
