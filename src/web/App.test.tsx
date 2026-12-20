@@ -211,6 +211,10 @@ describe("search and favourites", () => {
     ).not.toBeInTheDocument();
 
     const search = screen.getByLabelText("Search stops");
+    expect(search).toHaveAttribute(
+      "placeholder",
+      "Search stops by name or location",
+    );
     await user.type(search, "setia");
     const pin = await screen.findByRole("button", {
       name: `Pin ${STOP_NAME}`,

@@ -26,7 +26,7 @@ export function Home() {
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Stop name or code"
+          placeholder="Search stops by name or location"
           autoComplete="off"
           enterKeyHint="search"
         />
