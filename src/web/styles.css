@@ -441,10 +441,9 @@ a {
 
 .plate-headway {
   position: relative;
-  padding: 4px 4px 4px 10px;
+  padding: 4px 6px 4px 10px;
   color: var(--color-headway);
-  border-top: 1.5px solid var(--color-headway);
-  border-bottom: 1.5px solid var(--color-headway);
+  border: 1.5px solid var(--color-headway);
   border-radius: 0;
 }
 
