@@ -11,6 +11,7 @@ colors:
   live: "#0b6b4b"
   scheduled: "#8a4b08"
   headway: "#24506e"
+  favourite: "#b24a44"
   focus: "#0f5f8f"
   placeholder: "#6a746f"
   skeleton: "#e1e3db"
@@ -96,12 +97,11 @@ components:
   button-quiet-hover:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.paper}"
-  text-button:
+  icon-button:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.control}"
-    padding: "6px 10px"
+    rounded: "{rounded.button}"
+    width: "40px"
     height: "40px"
   field-input:
     backgroundColor: "{colors.sheet}"
@@ -146,7 +146,7 @@ Rules:
 - The Shape-Before-Hue Rule. Provenance is readable in greyscale: solid filled plate = live, dashed outline plate = scheduled, ticked rails = headway.
 - The Contrasted Feed Colour Rule. Route blocks print the feed's own route and text colours only when the pair clears 4.5:1; anything short of that falls back to midnight ink on paper.
 - The Paper-First Rule. The ground is paper and the reading surface is sheet; there is no dark scheme, no coloured card fill, no gradient.
-- The Lead Countdown Rule. Only the first row of the first pinned card gets the 2.6rem display countdown; every other countdown is 1.55rem, and headway windows step down again to 1.05rem.
+- The Lead Countdown Rule. Only the first row of the first favourite card gets the 2.6rem display countdown; every other countdown is 1.55rem, and headway windows step down again to 1.05rem.
 - The Tabular Numerals Rule. Countdowns, headway windows, route numbers, data ages, stop codes, and the header date all set tabular numerals so a ticking digit never reflows its line.
 - The Last-Known Rule. Age comes from response `serverTime`; at 10 minutes a row drops its countdown or window for "Last known N min ago", replaces its provenance plate with the unfilled muted-ink LAST KNOWN plate, and omits the timer role and duplicate row age.
 - The Offline Notice Rule. While offline or unreachable on the arrivals screens, a thin printed strip under the masthead carries an ink-outline OFFLINE plate and "Showing last known arrivals."; search and about never claim arrivals.

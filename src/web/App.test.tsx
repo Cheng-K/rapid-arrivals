@@ -123,7 +123,7 @@ afterEach(() => {
 });
 
 describe("home screen", () => {
-  test("shows pinned stops with inline arrivals and attribution", async () => {
+  test("shows favourite stops with inline arrivals and attribution", async () => {
     localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
     installFetch();
 
@@ -134,6 +134,16 @@ describe("home screen", () => {
     expect(screen.getByText("KL Sentral")).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("3 min");
     expect(screen.getByText("LIVE")).toBeInTheDocument();
+    expect(screen.getByText(/^Updated /)).toBeInTheDocument();
+    const heart = screen.getByRole("button", {
+      name: `Remove ${STOP_NAME} from favourites`,
+    });
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    expect(heart).toHaveClass("favourite-on");
+    expect(heart.querySelector("svg")).toHaveAttribute(
+      "viewBox",
+      "0 0 512 512",
+    );
     expect(screen.getByRole("contentinfo")).toHaveTextContent(
       "Data by data.gov.my, CC BY 4.0",
     );
@@ -147,11 +157,13 @@ describe("home screen", () => {
 
     await screen.findByText(STOP_NAME);
     await user.click(
-      screen.getByRole("button", { name: `Unpin ${STOP_NAME}` }),
+      screen.getByRole("button", {
+        name: `Remove ${STOP_NAME} from favourites`,
+      }),
     );
 
     expect(screen.queryByText(STOP_NAME)).not.toBeInTheDocument();
-    expect(screen.getByText("No stops pinned yet.")).toBeInTheDocument();
+    expect(screen.getByText("No favourite stops yet.")).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? "[]")).toEqual([]);
   });
 
@@ -198,13 +210,13 @@ describe("search and favourites", () => {
     ).not.toBeInTheDocument();
   });
 
-  test("pinning a search result from the home search adds it to pinned stops and survives reload", async () => {
+  test("adding a search result to favourites from home search survives reload", async () => {
     installFetch();
     const user = userEvent.setup();
     const first = renderApp();
 
     expect(
-      await screen.findByText("No stops pinned yet."),
+      await screen.findByText("No favourite stops yet."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Search stops" }),
@@ -216,17 +228,20 @@ describe("search and favourites", () => {
       "Search stops by name or location",
     );
     await user.type(search, "setia");
-    const pin = await screen.findByRole("button", {
-      name: `Pin ${STOP_NAME}`,
+    const add = await screen.findByRole("button", {
+      name: `Add ${STOP_NAME} to favourites`,
     });
-    await user.click(pin);
+    expect(add).toHaveAttribute("aria-pressed", "false");
+    await user.click(add);
 
     expect(JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? "[]")).toEqual([
       STOP_ID,
     ]);
     expect(
-      screen.getByRole("button", { name: `Unpin ${STOP_NAME}` }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", {
+        name: `Remove ${STOP_NAME} from favourites`,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Search stops")).toHaveValue("setia");
 
     await user.clear(search);
@@ -236,11 +251,13 @@ describe("search and favourites", () => {
     renderApp();
     expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: `Unpin ${STOP_NAME}` }),
+      screen.getByRole("button", {
+        name: `Remove ${STOP_NAME} from favourites`,
+      }),
     ).toBeInTheDocument();
   });
 
-  test("typing a query replaces pinned cards with results and clearing restores them", async () => {
+  test("typing a query replaces favourite cards with results and clearing restores them", async () => {
     localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
     vi.stubGlobal(
       "fetch",
@@ -285,7 +302,7 @@ describe("search and favourites", () => {
     renderApp();
 
     expect(
-      await screen.findByText("No stops pinned yet."),
+      await screen.findByText("No favourite stops yet."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Clear search" }),
@@ -304,7 +321,7 @@ describe("search and favourites", () => {
       screen.queryByRole("button", { name: "Clear search" }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByText("No stops pinned yet."),
+      await screen.findByText("No favourite stops yet."),
     ).toBeInTheDocument();
   });
 
@@ -345,7 +362,9 @@ describe("search and favourites", () => {
     expect(await screen.findByText("Search failed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(
-      await screen.findByRole("button", { name: `Pin ${STOP_NAME}` }),
+      await screen.findByRole("button", {
+        name: `Add ${STOP_NAME} to favourites`,
+      }),
     ).toBeInTheDocument();
   });
 });

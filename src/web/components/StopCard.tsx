@@ -2,6 +2,7 @@ import { useFavourites } from "../favourites.tsx";
 import { formatAgo } from "../format.ts";
 import { useArrivals } from "../queries.ts";
 import { ArrivalRow } from "./ArrivalRow.tsx";
+import { FavouriteButton } from "./FavouriteButton.tsx";
 
 interface Props {
   stopId: string;
@@ -10,7 +11,7 @@ interface Props {
 
 export function StopCard({ stopId, lead = false }: Props) {
   const { query, elapsedSec } = useArrivals(stopId);
-  const { toggleFavourite } = useFavourites();
+  const { isFavourite, toggleFavourite } = useFavourites();
   const data = query.data;
 
   if (!data && query.isError) {
@@ -45,22 +46,19 @@ export function StopCard({ stopId, lead = false }: Props) {
   return (
     <section className="stop-card" aria-labelledby={headingId}>
       <header className="card-header">
-        <h2 className="card-title" id={headingId}>
-          <a href={`#/stop/${encodeURIComponent(stopId)}`}>
-            {data.stop.name}
-          </a>
-        </h2>
-        <div className="card-tools">
+        <div className="card-heading">
+          <h2 className="card-title" id={headingId}>
+            <a href={`#/stop/${encodeURIComponent(stopId)}`}>
+              {data.stop.name}
+            </a>
+          </h2>
           <span className="card-age">Updated {formatAgo(elapsedSec)}</span>
-          <button
-            className="text-button"
-            type="button"
-            aria-label={`Unpin ${data.stop.name}`}
-            onClick={() => toggleFavourite(stopId)}
-          >
-            Unpin
-          </button>
         </div>
+        <FavouriteButton
+          stopName={data.stop.name}
+          favourite={isFavourite(stopId)}
+          onToggle={() => toggleFavourite(stopId)}
+        />
       </header>
 
       {query.isError && (

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { FavouriteButton } from "../components/FavouriteButton.tsx";
 import { StopCard } from "../components/StopCard.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { useDebouncedValue } from "../hooks.ts";
@@ -16,7 +17,7 @@ export function Home() {
   return (
     <main className="screen" id="main">
       <h1 className="visually-hidden">
-        {searching ? "Search stops" : "Pinned stops"}
+        {searching ? "Search stops" : "Favourite stops"}
       </h1>
       <div className="field search-field">
         <label className="visually-hidden" htmlFor="home-stop-search">
@@ -34,7 +35,7 @@ export function Home() {
         />
         {text.length > 0 && (
           <button
-            className="search-clear"
+            className="icon-button search-clear"
             type="button"
             aria-label="Clear search"
             onClick={() => {
@@ -83,38 +84,31 @@ export function Home() {
           <p className="hint">No stops match “{debounced}”.</p>
         ) : (
           <ul className="search-results">
-            {query.data.stops.map((stop) => {
-              const pinned = isFavourite(stop.id);
-
-              return (
-                <li className="search-result" key={stop.id}>
-                  <div className="result-text">
-                    <a
-                      className="result-name"
-                      href={`#/stop/${encodeURIComponent(stop.id)}`}
-                    >
-                      {stop.name}
-                    </a>
-                    <span className="result-code">{stop.code}</span>
-                  </div>
-                  <button
-                    className={pinned ? "button button-quiet" : "button"}
-                    type="button"
-                    aria-label={`${pinned ? "Unpin" : "Pin"} ${stop.name}`}
-                    onClick={() => toggleFavourite(stop.id)}
+            {query.data.stops.map((stop) => (
+              <li className="search-result" key={stop.id}>
+                <div className="result-text">
+                  <a
+                    className="result-name"
+                    href={`#/stop/${encodeURIComponent(stop.id)}`}
                   >
-                    {pinned ? "Unpin" : "Pin"}
-                  </button>
-                </li>
-              );
-            })}
+                    {stop.name}
+                  </a>
+                  <span className="result-code">{stop.code}</span>
+                </div>
+                <FavouriteButton
+                  stopName={stop.name}
+                  favourite={isFavourite(stop.id)}
+                  onToggle={() => toggleFavourite(stop.id)}
+                />
+              </li>
+            ))}
           </ul>
         )
       ) : favourites.length === 0 ? (
         <section className="empty-home">
-          <h2 className="empty-title">No stops pinned yet.</h2>
+          <h2 className="empty-title">No favourite stops yet.</h2>
           <p className="empty-body">
-            Pin the stops you wait at and their next arrivals show here.
+            Add the stops you wait at and their next arrivals show here.
           </p>
         </section>
       ) : (
