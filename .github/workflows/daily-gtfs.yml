@@ -1,0 +1,71 @@
+name: Daily GTFS refresh
+
+on:
+  schedule:
+    - cron: "17 20 * * *" # 04:17 MYT (UTC+8)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: daily-gtfs-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      APP_NAME: rapid-arrivals
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Merge upstream static archives
+        run: |
+          npm ci --omit=dev
+          npm run merge -- --download
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_580A9CBFCE7B45269805E1E8E973C569 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_A53AE52274334014BBE11D79BD895AA9 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_FD99C19D8F61480E891B071C260919CE }}
+
+      - name: Upload merged GTFS archive to the app
+        run: |
+          if [ -z "$AZURE_RESOURCE_GROUP" ]; then
+            echo "Set the AZURE_RESOURCE_GROUP repository variable" >&2
+            exit 1
+          fi
+          creds="$(az webapp deployment list-publishing-credentials -n "$APP_NAME" -g "$AZURE_RESOURCE_GROUP" -o json)"
+          user="$(jq -r .publishingUserName <<<"$creds")"
+          pass="$(jq -r .publishingPassword <<<"$creds")"
+          curl --fail-with-body -sS -X PUT \
+            -u "$user:$pass" \
+            -H "If-Match: *" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @.deploy/gtfs.zip \
+            "https://${APP_NAME}.scm.azurewebsites.net/api/vfs/site/wwwroot/.deploy/gtfs.zip"
+
+      - name: Restart app to rebuild the GTFS index
+        run: az webapp restart -n "$APP_NAME" -g "$AZURE_RESOURCE_GROUP"
+
+      - name: Wait for the app to become healthy
+        run: |
+          for _ in $(seq 1 12); do
+            if curl -fsS "https://${APP_NAME}.azurewebsites.net/api/health" >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "App did not become healthy after restart" >&2
+          exit 1
