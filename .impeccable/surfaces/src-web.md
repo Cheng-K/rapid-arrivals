@@ -30,10 +30,11 @@ STORY: The rider sees which stop, which route, how long, and whether that number
 is live, without a tap. A stale or scheduled answer is visibly a different kind
 of print.
 
-FIRST VIEWPORT: A thin header strip (app name, "KL · Sat 13 Dec"); below it a
-stack of stop cards. Each card: stop name in small caps, then rows of route
-block, destination, dotted leader, large countdown, provenance plate. The first
-row of the first card is the largest type on the screen.
+FIRST VIEWPORT: A thin header strip (app name, "KL · Sat 13 Dec"); below it an
+always-visible stop search field, then a stack of stop cards. Each card: stop
+name in small caps, then rows of route block, destination, dotted leader, large
+countdown, provenance plate. The first row of the first card is the largest type
+on the screen; typing in the search field replaces the card stack with results.
 
 FORM: Stop Pole — the roadside timetable panel, top of my ordered list; the
 printed panel's dotted leader and stamped plate are its memorable moment.

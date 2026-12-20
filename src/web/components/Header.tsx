@@ -8,9 +8,6 @@ export function Header() {
       </a>
       <div className="header-end">
         <span className="header-date">{formatHeaderDate(new Date())}</span>
-        <a className="header-search" href="#/search">
-          Search
-        </a>
       </div>
     </header>
   );

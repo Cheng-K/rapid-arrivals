@@ -82,10 +82,10 @@ describe("formatHeaderDate", () => {
 });
 
 describe("parseHash", () => {
-  test("routes home, search, about and stop detail", () => {
+  test("routes home, about and stop detail, with the old search hash falling home", () => {
     expect(parseHash("")).toEqual({ name: "home" });
     expect(parseHash("#/")).toEqual({ name: "home" });
-    expect(parseHash("#/search")).toEqual({ name: "search" });
+    expect(parseHash("#/search")).toEqual({ name: "home" });
     expect(parseHash("#/about")).toEqual({ name: "about" });
     expect(parseHash("#/stop/1005840")).toEqual({
       name: "stop",

@@ -37,6 +37,5 @@ export interface SearchResponse {
 
 export type Route =
   | { name: "home" }
-  | { name: "search" }
   | { name: "about" }
   | { name: "stop"; id: string };

@@ -187,7 +187,18 @@ describe("home screen", () => {
 });
 
 describe("search and favourites", () => {
-  test("pinning a search result adds it to the home screen and survives reload", async () => {
+  test("the header shows the brand and KL date without a search link", () => {
+    renderApp();
+
+    const banner = screen.getByRole("banner");
+    expect(banner).toHaveTextContent("Rapid Arrivals");
+    expect(banner).toHaveTextContent(/KL · /);
+    expect(
+      screen.queryByRole("link", { name: "Search" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("pinning a search result from the home search adds it to pinned stops and survives reload", async () => {
     installFetch();
     const user = userEvent.setup();
     const first = renderApp();
@@ -195,10 +206,12 @@ describe("search and favourites", () => {
     expect(
       await screen.findByText("No stops pinned yet."),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Search stops" }));
-    await screen.findByRole("heading", { name: "Search stops" });
+    expect(
+      screen.queryByRole("link", { name: "Search stops" }),
+    ).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Search stops"), "setia");
+    const search = screen.getByLabelText("Search stops");
+    await user.type(search, "setia");
     const pin = await screen.findByRole("button", {
       name: `Pin ${STOP_NAME}`,
     });
@@ -210,18 +223,96 @@ describe("search and favourites", () => {
     expect(
       screen.getByRole("button", { name: `Unpin ${STOP_NAME}` }),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Search stops")).toHaveValue("setia");
 
-    await user.click(
-      screen.getByRole("link", { name: /rapid arrivals/i }),
-    );
-    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
-    expect(screen.getByRole("timer")).toHaveTextContent("3 min");
+    await user.clear(search);
+    expect(await screen.findByRole("timer")).toHaveTextContent("3 min");
 
     first.unmount();
     renderApp();
     expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: `Unpin ${STOP_NAME}` }),
+    ).toBeInTheDocument();
+  });
+
+  test("typing a query replaces pinned cards with results and clearing restores them", async () => {
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url === "/api/health") return fakeResponse({ status: "ok" });
+        if (url.includes("/arrivals")) return fakeResponse(arrivalsFor());
+        if (url.startsWith("/api/stops?q=")) {
+          return fakeResponse({
+            stops: [
+              {
+                id: "2000001",
+                name: "SETIA ALAM",
+                code: "SA1000",
+                desc: "",
+                lat: 3.1,
+                lon: 101.5,
+              },
+            ],
+          });
+        }
+
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(await screen.findByRole("timer")).toHaveTextContent("3 min");
+    await user.type(screen.getByLabelText("Search stops"), "alam");
+    expect(await screen.findByText("SETIA ALAM")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Search stops"));
+    expect(await screen.findByRole("timer")).toHaveTextContent("3 min");
+  });
+
+  test("a search failure names the problem and recovers on Retry", async () => {
+    let searchCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url === "/api/health") return fakeResponse({ status: "ok" });
+        if (url.includes("/arrivals")) return fakeResponse(arrivalsFor());
+        if (url.startsWith("/api/stops?q=")) {
+          searchCalls += 1;
+          if (searchCalls === 1) throw new Error("network down");
+
+          return fakeResponse({
+            stops: [
+              {
+                id: STOP_ID,
+                name: STOP_NAME,
+                code: "B1000",
+                desc: "",
+                lat: 3.08,
+                lon: 101.6,
+              },
+            ],
+          });
+        }
+
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(screen.getByLabelText("Search stops"), "setia");
+    expect(await screen.findByText("Search failed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("button", { name: `Pin ${STOP_NAME}` }),
     ).toBeInTheDocument();
   });
 });

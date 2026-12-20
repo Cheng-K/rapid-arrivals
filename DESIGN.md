@@ -103,20 +103,6 @@ components:
     rounded: "{rounded.control}"
     padding: "6px 10px"
     height: "40px"
-  header-search:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    typography: "{typography.button}"
-    rounded: "{rounded.control}"
-    padding: "6px 11px"
-    height: "36px"
-  link-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    typography: "{typography.button}"
-    rounded: "{rounded.button}"
-    padding: "10px 16px"
-    height: "44px"
   field-input:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
