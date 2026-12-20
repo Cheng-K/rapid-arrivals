@@ -1,0 +1,463 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { parseTable } from "../shared/gtfs/csv";
+import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
+import { readZipEntries } from "../shared/gtfs/zip";
+import { createApp } from "./app";
+import { createRateLimiter } from "./rate-limit";
+import { buildIndex, type GtfsIndex } from "./gtfs-index";
+
+const FIXTURES = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "test",
+  "fixtures",
+  "static",
+);
+
+function load(zip: string, agencyId: string): FeedTables {
+  const entries = readZipEntries(readFileSync(join(FIXTURES, zip)));
+  const tables = Object.fromEntries(
+    Object.entries(entries).map(([file, text]) => [file, parseTable(text)]),
+  );
+
+  return { name: zip, agencyId, tables };
+}
+
+let index: GtfsIndex;
+let app: ReturnType<typeof createApp>;
+
+beforeAll(() => {
+  const merged = mergeFeeds([
+    load("rapid-bus-kl.zip", "rapidkl"),
+    load("rapid-bus-mrtfeeder.zip", "rapidkl-mrtfeeder"),
+  ]);
+
+  index = buildIndex(merged, "2026-12-12T04:00:00.000Z");
+  app = createApp(index);
+});
+
+const get = (path: string) => app.request(path);
+
+interface StopSummary {
+  id: string;
+  name: string;
+  code: string;
+  distanceM?: number;
+}
+
+async function json<T>(path: string): Promise<T> {
+  return (await get(path)).json() as Promise<T>;
+}
+
+describe("GET /api/health", () => {
+  test("reports ok", async () => {
+    const response = await get("/api/health");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("GET /api/meta", () => {
+  test("reports import time, row counts and attribution", async () => {
+    const body = await (await get("/api/meta")).json();
+
+    expect(body).toMatchObject({
+      importedAt: "2026-12-12T04:00:00.000Z",
+      counts: { stops: 6230, routes: 230, trips: 8410 },
+      attribution: "Data by data.gov.my, CC BY 4.0",
+    });
+  });
+});
+
+describe("GET /api/stops", () => {
+  test("search finds a stop by name", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?q=setia%20jaya",
+    );
+
+    expect(body.stops[0]).toMatchObject({
+      id: "1005840",
+      name: "STESEN BRT SETIA JAYA",
+    });
+  });
+
+  test("search finds an mrtfeeder stop by its stop_code", async () => {
+    const body = await json<{ stops: StopSummary[] }>("/api/stops?q=PJ785");
+
+    expect(body.stops[0]).toMatchObject({ id: "12000321", code: "PJ785" });
+  });
+
+  test("rejects a request with neither q nor coordinates", async () => {
+    expect((await get("/api/stops")).status).toBe(400);
+  });
+
+  test("nearest returns the stop itself at zero distance", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?lat=3.082856&lon=101.612238&limit=3",
+    );
+
+    expect(body.stops).toHaveLength(3);
+    expect(body.stops[0]).toMatchObject({ id: "1005840" });
+    expect(body.stops[0].distanceM).toBeLessThan(5);
+  });
+});
+
+describe("GET /api/stops/:id", () => {
+  test("returns the stop with the routes that serve it", async () => {
+    const body = await json<{
+      stop: { id: string; name: string };
+      routes: {
+        id: string;
+        shortName: string;
+        color: string;
+        textColor: string;
+      }[];
+    }>("/api/stops/1005840");
+
+    expect(body.stop).toMatchObject({
+      id: "1005840",
+      name: "STESEN BRT SETIA JAYA",
+    });
+    expect(body.routes).toEqual([
+      {
+        id: "B1000",
+        shortName: "SUNWAY LINE",
+        color: "21618C",
+        textColor: "FFFFFF",
+      },
+    ]);
+  });
+
+  test("404s for an unknown stop", async () => {
+    expect((await get("/api/stops/does-not-exist")).status).toBe(404);
+  });
+});
+
+describe("realtime routes", () => {
+  const realtimeApp = () =>
+    createApp(index, {
+      avl: () => new Uint8Array([1, 2, 3]),
+      feeds: () => [{ name: "rapid-bus-kl", stale: false }],
+      recordActivity: vi.fn(),
+    });
+
+  test("serves /avl as protobuf from the poller", async () => {
+    const response = await realtimeApp().request("/avl");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-protobuf");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  test("exposes per-feed diagnostics", async () => {
+    const response = await realtimeApp().request("/api/feeds");
+    const body = (await response.json()) as {
+      feeds: { name: string; stale: boolean }[];
+    };
+
+    expect(body.feeds).toEqual([{ name: "rapid-bus-kl", stale: false }]);
+  });
+
+  test("exposes transitclock health when a handler is wired", async () => {
+    const transitclock = {
+      configured: true,
+      lastSuccessAt: 1790000000,
+      lastFailureAt: 1789999900,
+      lastError: "transitclock predictions -> HTTP 500",
+      consecutiveFailures: 2,
+      circuitOpenUntil: null,
+    };
+    const app = createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      transitclock: () => transitclock,
+    });
+
+    const response = await app.request("/api/feeds");
+    const body = (await response.json()) as {
+      transitclock: typeof transitclock;
+    };
+
+    expect(body.transitclock).toEqual({
+      configured: true,
+      lastSuccessAt: 1790000000,
+      lastFailureAt: 1789999900,
+      lastError: "transitclock predictions -> HTTP 500",
+      consecutiveFailures: 2,
+      circuitOpenUntil: null,
+    });
+  });
+
+  test("reports transitclock as unconfigured when no handler is wired", async () => {
+    const unconfigured = {
+      configured: false,
+      lastSuccessAt: null,
+      lastFailureAt: null,
+      lastError: null,
+      consecutiveFailures: 0,
+      circuitOpenUntil: null,
+    };
+
+    const realtimeResponse = await realtimeApp().request("/api/feeds");
+    const realtimeBody = (await realtimeResponse.json()) as {
+      transitclock: unknown;
+    };
+    const plainResponse = await get("/api/feeds");
+    const plainBody = (await plainResponse.json()) as {
+      transitclock: unknown;
+    };
+
+    expect(realtimeBody.transitclock).toEqual(unconfigured);
+    expect(plainBody.transitclock).toEqual(unconfigured);
+  });
+
+  test("counts API traffic towards the activity gate", async () => {
+    const recordActivity = vi.fn();
+    const app = createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity,
+    });
+
+    await app.request("/api/health");
+
+    expect(recordActivity).toHaveBeenCalled();
+  });
+
+  test("503s on /avl when no poller is wired", async () => {
+    expect((await get("/avl")).status).toBe(503);
+  });
+
+  test("serves scheduled arrivals and 503s /avl when the live path is disabled", async () => {
+    const appWithoutPoller = createApp(index, {
+      avl: undefined,
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      arrivals: async () => [
+        {
+          routeId: "B1000",
+          routeShortName: "SUNWAY LINE",
+          routeColor: "21618C",
+          routeTextColor: "FFFFFF",
+          directionId: "0",
+          headsign: "Sunway",
+          provenance: "scheduled_headway" as const,
+          etaSec: null,
+          ageSec: null,
+          headwaySec: 360,
+          windowStart: "06:00",
+          windowEnd: "24:00",
+        },
+      ],
+    });
+
+    expect((await appWithoutPoller.request("/avl")).status).toBe(503);
+
+    const response = await appWithoutPoller.request(
+      "/api/stops/1005840/arrivals",
+    );
+    const body = (await response.json()) as {
+      arrivals: { provenance: string; headwaySec: number }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.arrivals[0]).toMatchObject({
+      provenance: "scheduled_headway",
+      headwaySec: 360,
+    });
+  });
+});
+
+describe("static front end", () => {
+  let root: string;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "tracker-dist-"));
+    writeFileSync(
+      join(root, "index.html"),
+      "<!doctype html><title>Rapid Arrivals</title>",
+    );
+    mkdirSync(join(root, "assets"));
+    writeFileSync(join(root, "assets", "app.js"), "console.log('app');");
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const staticApp = () => createApp(index, undefined, { staticRoot: root });
+
+  test("serves index.html at /", async () => {
+    const response = await staticApp().request("/");
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Rapid Arrivals");
+  });
+
+  test("serves built assets with a JavaScript content type", async () => {
+    const response = await staticApp().request("/assets/app.js");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(await response.text()).toBe("console.log('app');");
+  });
+
+  test("keeps API routes working alongside static files", async () => {
+    const response = await staticApp().request("/api/health");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("GET /api/stops/:id/arrivals", () => {
+  const appWithArrivals = () =>
+    createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      arrivals: async () => [
+        {
+          routeId: "R1",
+          routeShortName: "1",
+          routeColor: "",
+          routeTextColor: "",
+          directionId: "0",
+          headsign: "H",
+          provenance: "live" as const,
+          etaSec: 120,
+          ageSec: 30,
+          vehicleId: "V1",
+        },
+      ],
+    });
+
+  test("returns the stop, rows and attribution", async () => {
+    const response = await appWithArrivals().request(
+      "/api/stops/1005840/arrivals",
+    );
+    const body = (await response.json()) as {
+      stop: { id: string; name: string };
+      serverTime: string;
+      arrivals: { provenance: string; etaSec: number }[];
+      attribution: string;
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.stop).toMatchObject({ id: "1005840" });
+    expect(body.arrivals[0]).toMatchObject({
+      provenance: "live",
+      etaSec: 120,
+    });
+    expect(body.attribution).toContain("data.gov.my");
+    expect(Number.isNaN(Date.parse(body.serverTime))).toBe(false);
+  });
+
+  test("404s for an unknown stop", async () => {
+    expect(
+      (await appWithArrivals().request("/api/stops/nope/arrivals")).status,
+    ).toBe(404);
+  });
+});
+
+describe("per-IP rate limiting", () => {
+  const limitedApp = (options: { trustProxy?: boolean } = {}) => {
+    const recordActivity = vi.fn();
+    const app = createApp(
+      index,
+      {
+        avl: () => new Uint8Array([1, 2, 3]),
+        feeds: () => [],
+        recordActivity,
+      },
+      {
+        rateLimit: createRateLimiter({
+          perMinute: 60,
+          burst: 2,
+          now: () => 0,
+        }),
+        trustProxy: options.trustProxy ?? true,
+      },
+    );
+    return { app, recordActivity };
+  };
+
+  const hit = (app: ReturnType<typeof createApp>, path: string, ip: string) =>
+    app.request(path, { headers: { "X-Forwarded-For": ip } });
+
+  test("limits each forwarded client IP independently", async () => {
+    const { app } = limitedApp();
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+  });
+
+  test("answers 429 with a JSON error and whole-second Retry-After", async () => {
+    const { app } = limitedApp();
+    await hit(app, "/api/health", "1.1.1.1");
+    await hit(app, "/api/health", "1.1.1.1");
+
+    const response = await hit(app, "/api/health", "1.1.1.1");
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "too many requests" });
+    const retryAfter = response.headers.get("retry-after");
+    expect(retryAfter).toMatch(/^\d+$/);
+    expect(Number(retryAfter)).toBeGreaterThanOrEqual(1);
+  });
+
+  test("a throttled request does not count towards the activity gate", async () => {
+    const { app, recordActivity } = limitedApp();
+    await hit(app, "/api/health", "1.1.1.1");
+    await hit(app, "/api/health", "1.1.1.1");
+    recordActivity.mockClear();
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+    expect(recordActivity).not.toHaveBeenCalled();
+
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+  });
+
+  test("never throttles /avl and does not spend the API budget on it", async () => {
+    const { app } = limitedApp();
+
+    for (let i = 0; i < 5; i++) {
+      expect((await hit(app, "/avl", "1.1.1.1")).status).toBe(200);
+    }
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(429);
+  });
+
+  test("ignores X-Forwarded-For when proxy trust is off", async () => {
+    const { app } = limitedApp({ trustProxy: false });
+
+    expect((await hit(app, "/api/health", "1.1.1.1")).status).toBe(200);
+    expect((await hit(app, "/api/health", "2.2.2.2")).status).toBe(200);
+    expect((await hit(app, "/api/health", "3.3.3.3")).status).toBe(429);
+  });
+
+  test("leaves /api/* unthrottled when no limiter is configured", async () => {
+    for (let i = 0; i < 20; i++) {
+      expect((await app.request("/api/health")).status).toBe(200);
+    }
+  });
+});

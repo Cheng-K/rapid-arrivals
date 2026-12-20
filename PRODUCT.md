@@ -141,7 +141,7 @@ Explicitly undecided: none blocking. Open items are tracked in
 
 ## Brand Commitments
 
-Working name only: `my-public-tracker`. No logo, no colour commitment, no voice
+Name: `Rapid Arrivals`. No logo, no colour commitment, no voice
 guide, no purchased domain yet. Nothing here constrains the visual world, which
 is still to be established.
 

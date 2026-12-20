@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Bus/metro roundel: paper ground, mid ink disc, paper-cut cab and two-sleeper track bar -->
+  <rect width="512" height="512" fill="#F6F6F2"/>
+  <circle cx="256" cy="256" r="188" fill="#14212B"/>
+  <rect x="164" y="116" width="184" height="184" rx="42" fill="#F6F6F2"/>
+  <rect x="210" y="134" width="92" height="14" rx="7" fill="#14212B"/>
+  <rect x="184" y="166" width="144" height="66" rx="16" fill="#14212B"/>
+  <circle cx="194" cy="264" r="10" fill="#14212B"/>
+  <circle cx="318" cy="264" r="10" fill="#14212B"/>
+  <g fill="#F6F6F2">
+    <rect x="172" y="326" width="168" height="16" rx="8"/>
+    <rect x="193" y="342" width="14" height="36" rx="7"/>
+    <rect x="305" y="342" width="14" height="36" rx="7"/>
+  </g>
+</svg>

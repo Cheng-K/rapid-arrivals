@@ -88,6 +88,27 @@ the raw material for TDD exists and is checked in.
 
 ## Phase 1 — GTFS merge and normalise
 
+**Status 2026-12-12: complete except the import step inside the merge script.**
+Implemented and tested against the real fixtures: header-driven parsing, every §5
+normalisation row (including the kl `stop_times.shape_dist_traveled` projection),
+the zero-overlap assertion, staged write plus atomic rename (`npm run merge`;
+`--download` fetches both archives from upstream), GTFS times, MYT service-day
+resolution with an explicit `no-service` state, and the read-only API
+(`/api/health`, `/api/meta`, `/api/stops`, `/api/stops/:id`).
+
+Verified by observation: the merged archive imports as TransitClock revision 1
+(6,230 stops, 230 routes, 8,407 trips — three `rapid-bus-kl` trips have no
+`stop_times` upstream and are dropped by the importer), and both feeds resolve
+under the one agency (`T117` by short name, `T801`/`T805` by location at an
+mrtfeeder stop). A stop with no current prediction returns an empty result
+rather than an error, after the local patch
+`.deploy/patches/0001-empty-stop-predictions.patch`.
+
+Remaining: `scripts/merge-static.ts` does not invoke `GtfsFileProcessor`, so
+promotion is still manual; and the API's in-memory index is built at boot, so a
+re-import needs a restart. Row counts in this section are a 2026-12-12 capture;
+upstream drifts.
+
 **Tasks**
 
 - `scripts/merge-static.ts`: download both zips → verify → unzip in memory →
@@ -134,9 +155,10 @@ the raw material for TDD exists and is checked in.
 
 - The merged archive imports into TransitClock without warnings, and both feeds'
   routes and stops are queryable under the single merged agency.
-- Merged row counts equal the sum of the inputs: 6,228 stops, 230 routes, 8,410
-  trips, 264,784 stop_times — matching the per-feed counts recorded in
-  `docs/ARCHITECTURE.md` §1.
+- Merged row counts equal the sum of the inputs (2026-12-12 capture: 6,230 stops,
+  230 routes, 8,410 trips, 264,832 stop_times). `docs/ARCHITECTURE.md` §1 holds a
+  2026-12-08 snapshot that has since drifted, so assert the sum, not these
+  literals.
 - `/api/stops?q=setia jaya` returns the BRT Setia Jaya stop; `?q=PJ785` returns
   the mrtfeeder stop by its `stop_code`.
 - Merging both archives completes well inside the 4 req/min static budget.
@@ -289,6 +311,24 @@ glance. This is a deliberate step, not a formality — the whole product promise
 - Add and remove favourites works and survives a reload.
 - Attribution is visible.
 
+**Status 2026-12-18: front-end MVP built; Phase 2 accuracy gate still open.**
+
+Landed in `src/web`: Vite + React 19 + TypeScript + Tailwind 4 scaffold, Overpass
+self-hosted, hash routing across favourites home (stop cards with inline
+arrivals), search and stop detail; TanStack Query arrivals with 30 s polling
+paused while hidden; `localStorage` favourites behind a React context; countdown
+that ticks locally from the fetched `etaSec` snapshot; provenance plates and
+route-colour contrast fallback; attribution footer. Design gate satisfied via
+the impeccable flow: the Stop Pole brief is committed at
+`.impeccable/surfaces/src-web.md`, the finish review returned `ship` on its fix
+round, and `DESIGN.md` plus `.impeccable/design.json` record the built system.
+"Near me" was dropped by the locked v1 search-only decision. The Hono server
+does not serve `dist/` yet — dev runs two processes (`npm run dev` and
+`npm run dev:web`); production serving stays in Phase 6. Verified 2026-12-18:
+107 tests passing (25 new web tests covering every listed Phase 3 test),
+`tsc --noEmit`, ESLint, `vite build`, and 360×640 / 390×844 / 1280×900 captures
+with zero horizontal overflow.
+
 ---
 
 ## Phase 4 — PWA and offline
@@ -319,6 +359,29 @@ glance. This is a deliberate step, not a formality — the whole product promise
 - Installable on Android and iOS from the deployed URL.
 - Aeroplane mode: the app opens instantly and shows pinned stops with aged data.
 - Lighthouse PWA and accessibility audits pass.
+
+**Status 2026-12-18: PWA and offline implemented; deployed install and Lighthouse acceptance still open.**
+
+Landed: `vite-plugin-pwa` manifest and Workbox service worker with a precached
+app shell and stale-while-revalidate caches for `/api/stops/:id/arrivals` and
+`/api/stops?q=`; PWA icons under `public/icons/` (paper ground, ink metro
+roundel with bus cab and two-sleeper track bar, maskable safe-zone checked); an
+offline notice strip below the header on
+the arrivals screens (`OFFLINE` plate + "Showing last known arrivals."), driven
+by browser offline state plus a no-store `/api/health` reachability probe so a
+connected device on a dead link is covered; arrival age derived from the cached
+`serverTime` rather than fetch time; rows at ≥10 minutes demoted to a `LAST
+KNOWN` plate with "Last known N min ago" replacing countdowns/windows (no timer
+role, no duplicated row age); `#/about` with the per-feed holiday limitation,
+iOS/Android install steps, offline/data explanation and attribution, linked from
+the footer with a 40px tap target. Verified 2026-12-18: 119 tests passing (12 new
+web tests), `tsc --noEmit`, ESLint, `vite build` generating
+`dist/manifest.webmanifest` and `dist/sw.js`, and a local production build served
+offline against a stubbed API showing the cached shell, cached arrivals, offline
+strip and last-known rows with zero extra API hits; impeccable finish review
+fixes applied (unreachable probe, scoped strip, footer tap target, design-system
+record). Open: install from the deployed URL (needs Phase 6 HTTPS / domain and
+same-origin serving of `dist/`) and Lighthouse PWA/accessibility audits.
 
 ---
 
@@ -351,6 +414,44 @@ glance. This is a deliberate step, not a formality — the whole product promise
 - The service restarts and reaches healthy without manual intervention.
 - A failed daily import keeps serving the previous day's data and reports the
   failure at `/api/feeds` and `/api/meta`.
+
+**Status 2026-12-19: resilience and hardening implemented; daily-import failure reporting deferred to Phase 6.**
+
+Landed: JSON-lines stdout logging (`src/server/log.ts`) with feed names and
+per-rule drop counters on every poll, warning on failures/governor skips and no
+idle-gate noise; `fetchUpstreamBytes` with a 10s timeout and `UpstreamHttpError`,
+per-feed 429 exponential backoff (Retry-After when present, else 60→120→240s
+capped at 300s) with per-feed `rateLimited`/`backoffUntil` exposed at `/api/feeds`;
+404/500/timeout/malformed-protobuf/truncated-protobuf failures isolated per feed
+and none fatal; static merge download timeout (30s), per-feed error naming with
+preserved causes, and staged publish leaving the previous archive byte-identical
+on any feed failure; TransitClock client 2s timeout, 3-failure → 30s circuit
+breaker and a `transitclock` status block in `/api/feeds` (`configured`,
+`lastSuccessAt`, `lastFailureAt`, `lastError`, `consecutiveFailures`,
+`circuitOpenUntil`); per-IP API token bucket on `/api/*` at 60 req/min with burst
+15, `/avl` exempt, 429 JSON + `Retry-After`, opt-in `TRUST_PROXY=1` for
+`X-Forwarded-For`; a tested non-overlapping poll loop with stop-awaiting-in-flight
+and SIGTERM/SIGINT graceful shutdown (30s hard-exit fallback); Tomcat HTTP
+healthcheck added in the sibling `transitclock-spike` compose (db/core already had
+restart policies, healthchecks, `service_healthy` ordering and localhost-only
+ports). Open question 6 decided: keep the attached Postgres volume, with daily
+re-import refreshing data and total volume loss recoverable by re-import.
+
+Verified 2026-12-19: 192 tests passing, `tsc --noEmit`, ESLint and Prettier clean;
+live against the local stack: JSON poll/startup/shutdown logs and `/api/feeds`
+fields; stopping Tomcat gave scheduled/headway fallback, opened the circuit after
+three failures (fourth call skipped), then recovered to a `live` row after restart
+and cooldown; restarting Core produced an HTTP 400 failure reported at
+`/api/feeds` with fallback rows, then recovered; throttling allowed 15 requests
+from one IP then returned 429 + `Retry-After`, left another IP untouched and
+`/avl` unthrottled after 20 calls; SIGTERM logged shutdown and exited 0; a real
+upstream burst returned 200×6 then 429×3 with `Retry-After: 60`/`54` (matching the
+header parser; poller backoff proven by stubbed-429 tests). Open: the daily-import
+failure report at `/api/feeds` and `/api/meta` is deferred to Phase 6 with the
+import wiring (no scheduler exists yet); live domain-blocking of one upstream feed
+was not performed (isolation covered by stubbed failure tests); the first
+TransitClock call after a Tomcat/Core restart can exceed the 2s timeout and falls
+back until the next call.
 
 ---
 

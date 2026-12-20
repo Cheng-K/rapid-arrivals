@@ -1,0 +1,103 @@
+import { describe, expect, test } from "vitest";
+import {
+  blockColors,
+  formatAge,
+  formatAgo,
+  formatCountdown,
+  formatHeaderDate,
+  formatHeadway,
+  isLastKnown,
+  parseHash,
+} from "./format";
+
+describe("formatCountdown", () => {
+  test("rounds up to whole minutes", () => {
+    expect(formatCountdown(1)).toBe("1 min");
+    expect(formatCountdown(30)).toBe("1 min");
+    expect(formatCountdown(61)).toBe("2 min");
+  });
+
+  test("reads Now at or past zero", () => {
+    expect(formatCountdown(0)).toBe("Now");
+    expect(formatCountdown(-12)).toBe("Now");
+  });
+
+  test("switches to hours with remaining minutes", () => {
+    expect(formatCountdown(3600)).toBe("1 h");
+    expect(formatCountdown(3900)).toBe("1 h 5 min");
+  });
+});
+
+describe("formatAge", () => {
+  test("shows seconds under a minute and minutes above", () => {
+    expect(formatAge(0)).toBe("0 s old");
+    expect(formatAge(45)).toBe("45 s old");
+    expect(formatAge(60)).toBe("1 min old");
+    expect(formatAge(89)).toBe("1 min old");
+  });
+});
+
+describe("formatAgo", () => {
+  test("shows just now, then seconds, then minutes", () => {
+    expect(formatAgo(3)).toBe("just now");
+    expect(formatAgo(12)).toBe("12 s ago");
+    expect(formatAgo(125)).toBe("2 min ago");
+  });
+});
+
+describe("formatHeadway", () => {
+  test("reads in minutes, or seconds under a minute", () => {
+    expect(formatHeadway(1800)).toBe("30 min");
+    expect(formatHeadway(360)).toBe("6 min");
+    expect(formatHeadway(45)).toBe("45 s");
+  });
+});
+
+describe("blockColors", () => {
+  test("keeps a legible feed pair", () => {
+    expect(blockColors("21618C", "FFFFFF")).toEqual({
+      background: "#21618C",
+      color: "#FFFFFF",
+    });
+  });
+
+  test("falls back to ink on paper when the pair is empty or illegible", () => {
+    const fallback = { background: "#14212B", color: "#F6F6F2" };
+
+    expect(blockColors("", "")).toEqual(fallback);
+    expect(blockColors("FFFFFE", "FFFFFF")).toEqual(fallback);
+    expect(blockColors("nope", "FFFFFF")).toEqual(fallback);
+  });
+});
+
+describe("formatHeaderDate", () => {
+  test("formats the date in Kuala Lumpur time", () => {
+    expect(formatHeaderDate(new Date("2026-12-12T05:00:00Z"))).toBe(
+      "KL · Sat 12 Dec",
+    );
+    expect(formatHeaderDate(new Date("2026-12-12T17:00:00Z"))).toBe(
+      "KL · Sun 13 Dec",
+    );
+  });
+});
+
+describe("parseHash", () => {
+  test("routes home, search, about and stop detail", () => {
+    expect(parseHash("")).toEqual({ name: "home" });
+    expect(parseHash("#/")).toEqual({ name: "home" });
+    expect(parseHash("#/search")).toEqual({ name: "search" });
+    expect(parseHash("#/about")).toEqual({ name: "about" });
+    expect(parseHash("#/stop/1005840")).toEqual({
+      name: "stop",
+      id: "1005840",
+    });
+    expect(parseHash("#/anything-else")).toEqual({ name: "home" });
+  });
+});
+
+describe("isLastKnown", () => {
+  test("demotes data once it reaches ten minutes of age", () => {
+    expect(isLastKnown(599)).toBe(false);
+    expect(isLastKnown(600)).toBe(true);
+  });
+});

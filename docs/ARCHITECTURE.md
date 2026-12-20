@@ -1237,6 +1237,8 @@ in §1.
    before predictions work again. Decide between an attached volume (faster boot,
    more configuration) and boot-time import (slower, self-healing). The merged zip
    must be regenerable from upstream on demand either way.
+   **Decided 2026-12-19 (Phase 5):** keep the attached Postgres volume; the daily
+   re-import refreshes data and total volume loss is recovered by re-import.
 7. **Hosting is constrained again.** The 60 s poll interval had made serverless
    viable; a long-running Core JVM plus Postgres 17 plus Tomcat is not a good fit
    for it. **Fly.io is no longer the recommendation either** — it has no native

@@ -4,3 +4,8 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# TransitClock deploy state is regenerable; .deploy/conf is not (committed).
+.deploy/logs/
+.deploy/.state/
+.deploy/gtfs.zip
