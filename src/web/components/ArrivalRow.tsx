@@ -25,12 +25,14 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
       className={lead ? "arrival-row arrival-row-lead" : "arrival-row"}
       data-provenance={row.provenance}
     >
-      <span
-        className="route-block"
+      <a
+        className="route-block route-block-link"
+        href={`#/lines/${encodeURIComponent(row.routeId)}`}
+        aria-label={`Line ${row.routeShortName}`}
         style={blockColors(row.routeColor, row.routeTextColor)}
       >
         {row.routeShortName}
-      </span>
+      </a>
       <span className="headsign">{row.headsign}</span>
       {lastKnown ? (
         <span className="row-last-known">

@@ -1,6 +1,13 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { nearestStops, routesForStop, searchStops } from "./gtfs-index.ts";
+import {
+  listRoutes,
+  nearestStops,
+  parseRouteMode,
+  routeDetail,
+  routesForStop,
+  searchStops,
+} from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
 import {
@@ -135,6 +142,27 @@ export function createApp(
     if (!stop) return c.json({ error: "stop not found" }, 404);
 
     return c.json({ stop, routes: routesForStop(index, stop.id) });
+  });
+
+  app.get("/api/routes", (c) => {
+    const modeParam = c.req.query("mode");
+    const mode =
+      modeParam === undefined ? undefined : parseRouteMode(modeParam);
+
+    if (modeParam !== undefined && mode === undefined) {
+      return c.json({ error: "unknown mode" }, 400);
+    }
+
+    return c.json({
+      routes: listRoutes(index, { q: c.req.query("q"), mode }),
+    });
+  });
+
+  app.get("/api/routes/:id", (c) => {
+    const detail = routeDetail(index, c.req.param("id"));
+    if (!detail) return c.json({ error: "route not found" }, 404);
+
+    return c.json(detail);
   });
 
   if (options?.staticRoot) {

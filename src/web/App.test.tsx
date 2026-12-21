@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { FAVOURITES_KEY, FavouritesProvider } from "./favourites";
-import type { ArrivalsResponse } from "./types";
+import type {
+  ArrivalsResponse,
+  RouteDetailResponse,
+  RouteListItem,
+} from "./types";
 
 const STOP_ID = "1005840";
 const STOP_NAME = "STESEN BRT SETIA JAYA";
@@ -82,6 +86,101 @@ function renderApp() {
       </FavouritesProvider>
     </QueryClientProvider>,
   );
+}
+
+const lineRoutes: RouteListItem[] = [
+  {
+    id: "P0040",
+    shortName: "PJ04",
+    longName: "Route PJ04",
+    color: "006CFF",
+    textColor: "FFFFFF",
+    mode: "bus",
+    agencyId: "rapidkl",
+    directionCount: 1,
+    stopCount: 37,
+  },
+  {
+    id: "MRL",
+    shortName: "MRL",
+    longName: "KL Monorail",
+    color: "84BD00",
+    textColor: "FFFFFF",
+    mode: "mrl",
+    agencyId: "rapidrail",
+    directionCount: 2,
+    stopCount: 11,
+  },
+  {
+    id: "KGL",
+    shortName: "KGL",
+    longName: "Kajang Line",
+    color: "00A88F",
+    textColor: "FFFFFF",
+    mode: "mrt",
+    agencyId: "rapidrail",
+    directionCount: 2,
+    stopCount: 29,
+  },
+  {
+    id: "BRT",
+    shortName: "BRT",
+    longName: "BRT Sunway Line",
+    color: "007A33",
+    textColor: "FFFFFF",
+    mode: "brt",
+    agencyId: "rapidbus",
+    directionCount: 2,
+    stopCount: 7,
+  },
+  {
+    id: "AG",
+    shortName: "AGL",
+    longName: "Ampang Line",
+    color: "e57200",
+    textColor: "FFFFFF",
+    mode: "lrt",
+    agencyId: "rapidrail",
+    directionCount: 2,
+    stopCount: 18,
+  },
+];
+
+const lineStop = (id: string, name: string, sequence: number) => ({
+  id,
+  name,
+  code: "",
+  desc: "",
+  lat: 3.1,
+  lon: 101.6,
+  sequence,
+});
+
+function stopLinks() {
+  return screen
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("href")?.startsWith("#/stop/"));
+}
+
+function installRoutesFetch(
+  handler: (url: string) => Response | undefined,
+) {
+  const mock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+
+    if (url === "/api/health") return fakeResponse({ status: "ok" });
+    const response = handler(url);
+    if (response) return response;
+
+    throw new Error(`unexpected fetch ${url}`);
+  });
+  vi.stubGlobal("fetch", mock);
+
+  return mock;
+}
+
+function fetchedUrls(mock: ReturnType<typeof installRoutesFetch>): string[] {
+  return mock.mock.calls.map(([input]) => String(input));
 }
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -208,6 +307,15 @@ describe("search and favourites", () => {
     expect(
       screen.queryByRole("link", { name: "Search" }),
     ).not.toBeInTheDocument();
+  });
+
+  test("the header links to the lines screen", () => {
+    renderApp();
+
+    expect(screen.getByRole("link", { name: "Lines" })).toHaveAttribute(
+      "href",
+      "#/lines",
+    );
   });
 
   test("adding a search result to favourites from home search survives reload", async () => {
@@ -441,6 +549,535 @@ describe("search and favourites", () => {
       await screen.findByRole("button", {
         name: `Add ${STOP_NAME} to favourites`,
       }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("lines list", () => {
+  test("renders lines grouped by mode with rail first and stop counts", async () => {
+    installRoutesFetch((url) =>
+      url === "/api/routes"
+        ? fakeResponse({ routes: lineRoutes })
+        : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines");
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { name: "Lines" }),
+    ).toBeInTheDocument();
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(
+      headings.map((heading) =>
+        heading.textContent?.replace(/\s+/g, " ").trim(),
+      ),
+    ).toEqual(["LRT 1", "MRT 1", "MONORAIL 1", "BRT 1", "BUS 1"]);
+
+    expect(document.querySelector("ul.line-list")).toHaveAttribute(
+      "role",
+      "list",
+    );
+    const ampang = screen.getByRole("link", { name: /Ampang Line/ });
+    expect(ampang).toHaveAttribute("href", "#/lines/AG");
+    expect(ampang).toHaveTextContent("AGL");
+    expect(ampang).toHaveTextContent("18 stops");
+
+    const bus = screen.getByRole("link", { name: /Route PJ04/ });
+    expect(bus).toHaveAttribute("href", "#/lines/P0040");
+    expect(bus).toHaveTextContent("37 stops");
+  });
+
+  test("encodes route ids in line rows", async () => {
+    installRoutesFetch((url) =>
+      url === "/api/routes"
+        ? fakeResponse({
+            routes: [{ ...lineRoutes[4], id: "AG 1" }],
+          })
+        : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines");
+    renderApp();
+
+    expect(
+      await screen.findByRole("link", { name: /Ampang Line/ }),
+    ).toHaveAttribute("href", "#/lines/AG%201");
+  });
+
+  test("mode filter chips set aria-pressed and request the chosen mode", async () => {
+    const fetchMock = installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url === "/api/routes?mode=mrt") {
+        return fakeResponse({ routes: [lineRoutes[2]] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    const all = screen.getByRole("button", { name: "All" });
+    const mrt = screen.getByRole("button", { name: "MRT" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(mrt).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(mrt);
+
+    expect(mrt).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    expect(
+      await screen.findByRole("link", { name: /Kajang Line/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Ampang Line/ }),
+    ).not.toBeInTheDocument();
+    expect(fetchedUrls(fetchMock)).toContain("/api/routes?mode=mrt");
+  });
+
+  test("search debounces and requests q from the server", async () => {
+    const fetchMock = installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url === "/api/routes?q=ampang") {
+        return fakeResponse({ routes: [lineRoutes[4]] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    const search = screen.getByLabelText("Search lines");
+    expect(search).toHaveAttribute(
+      "placeholder",
+      "Search lines by number or name",
+    );
+    await user.type(search, "ampang");
+
+    await waitFor(() => {
+      expect(fetchedUrls(fetchMock)).toContain("/api/routes?q=ampang");
+    });
+    expect(
+      fetchedUrls(fetchMock).filter((url) => url.startsWith("/api/routes?q=")),
+    ).toEqual(["/api/routes?q=ampang"]);
+  });
+
+  test("search and mode combine into q and mode params", async () => {
+    const fetchMock = installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url.startsWith("/api/routes?")) {
+        return fakeResponse({ routes: [lineRoutes[4]] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    await user.click(screen.getByRole("button", { name: "LRT" }));
+    await user.type(screen.getByLabelText("Search lines"), "ampang");
+
+    await waitFor(() => {
+      expect(fetchedUrls(fetchMock)).toContain(
+        "/api/routes?q=ampang&mode=lrt",
+      );
+    });
+  });
+
+  test("shows an empty state when a search has no matches", async () => {
+    installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url.startsWith("/api/routes?q=")) {
+        return fakeResponse({ routes: [] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    await user.type(screen.getByLabelText("Search lines"), "zzz");
+
+    expect(
+      await screen.findByText("No lines match “zzz”."),
+    ).toBeInTheDocument();
+  });
+
+  test("shows an empty state when the selected mode has no lines", async () => {
+    installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url === "/api/routes?mode=mrl") {
+        return fakeResponse({ routes: [] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("link", { name: /Ampang Line/ });
+    await user.click(screen.getByRole("button", { name: "Monorail" }));
+
+    expect(
+      await screen.findByText("No lines in this mode."),
+    ).toBeInTheDocument();
+  });
+
+  test("a lines failure names the problem and recovers on Retry", async () => {
+    let calls = 0;
+    installRoutesFetch((url) => {
+      if (url !== "/api/routes") return undefined;
+      calls += 1;
+      if (calls === 1) throw new Error("network down");
+
+      return fakeResponse({ routes: lineRoutes });
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(
+      await screen.findByText("Could not load lines."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(
+      await screen.findByRole("link", { name: /Ampang Line/ }),
+    ).toBeInTheDocument();
+  });
+
+  test("keeps the offline notice strip off the lines screen", () => {
+    installRoutesFetch((url) =>
+      url === "/api/routes"
+        ? fakeResponse({ routes: lineRoutes })
+        : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines");
+    setOnline(false);
+    renderApp();
+
+    expect(screen.queryByText("OFFLINE")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Lines" })).toBeInTheDocument();
+  });
+});
+
+describe("line detail", () => {
+  test("single pattern shows heading, stop sequence and stop links", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[4],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "From Ampang to Sentul Timur",
+          loop: false,
+          stops: [
+            lineStop("AG18", "AMPANG", 1),
+            lineStop("AG1", "SENTUL TIMUR", 2),
+          ],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/AG" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/AG");
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { name: "Ampang Line", level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /All lines/ })).toHaveAttribute(
+      "href",
+      "#/lines",
+    );
+    expect(screen.getByText("LRT")).toBeInTheDocument();
+    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.getByText("18 stops")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "From Ampang to Sentul Timur" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 stops")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "From Ampang to Sentul Timur" }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelector("ol.stop-sequence")).toHaveAttribute(
+      "role",
+      "list",
+    );
+    expect(stopLinks().map((link) => link.getAttribute("href"))).toEqual([
+      "#/stop/AG18",
+      "#/stop/AG1",
+    ]);
+    expect(stopLinks().map((link) => link.textContent)).toEqual([
+      "1 AMPANG",
+      "2 SENTUL TIMUR",
+    ]);
+  });
+
+  test("direction patterns show headsign tabs and switching changes the stops", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[4],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "From Ampang to Sentul Timur",
+          loop: false,
+          stops: [
+            lineStop("AG18", "AMPANG", 1),
+            lineStop("AG1", "SENTUL TIMUR", 2),
+          ],
+        },
+        {
+          directionId: "1",
+          headsign: "From Sentul Timur to Ampang",
+          loop: false,
+          stops: [
+            lineStop("AG1", "SENTUL TIMUR", 1),
+            lineStop("AG18", "AMPANG", 2),
+          ],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/AG" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/AG");
+    const user = userEvent.setup();
+    renderApp();
+
+    const firstTab = await screen.findByRole("button", {
+      name: "From Ampang to Sentul Timur",
+    });
+    const secondTab = screen.getByRole("button", {
+      name: "From Sentul Timur to Ampang",
+    });
+    expect(firstTab).toHaveAttribute("aria-pressed", "true");
+    expect(secondTab).toHaveAttribute("aria-pressed", "false");
+    expect(stopLinks().map((link) => link.textContent)).toEqual([
+      "1 AMPANG",
+      "2 SENTUL TIMUR",
+    ]);
+
+    await user.click(secondTab);
+
+    expect(secondTab).toHaveAttribute("aria-pressed", "true");
+    expect(firstTab).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", { name: "From Sentul Timur to Ampang" }),
+    ).toBeInTheDocument();
+    expect(stopLinks().map((link) => link.textContent)).toEqual([
+      "1 SENTUL TIMUR",
+      "2 AMPANG",
+    ]);
+  });
+
+  test("same-direction variants show stop-count tabs", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[0],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "Toward City",
+          loop: false,
+          stops: [
+            lineStop("S1", "ALPHA", 1),
+            lineStop("S2", "BETA", 2),
+          ],
+        },
+        {
+          directionId: "0",
+          headsign: "Toward City via Campus",
+          loop: false,
+          stops: [
+            lineStop("S1", "ALPHA", 1),
+            lineStop("S2", "BETA", 2),
+            lineStop("S3", "GAMMA", 3),
+          ],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/P0040" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/P0040");
+    const user = userEvent.setup();
+    renderApp();
+
+    const twoStops = await screen.findByRole("button", { name: "2 stops" });
+    const threeStops = screen.getByRole("button", { name: "3 stops" });
+    expect(twoStops).toHaveAttribute("aria-pressed", "true");
+    expect(threeStops).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", { name: "Toward City" }),
+    ).toBeInTheDocument();
+
+    await user.click(threeStops);
+
+    expect(threeStops).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("heading", { name: "Toward City via Campus" }),
+    ).toBeInTheDocument();
+    expect(stopLinks()).toHaveLength(3);
+  });
+
+  test("equal-count same-direction variants get distinct tab labels", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[0],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "Toward City",
+          loop: true,
+          stops: [
+            lineStop("S1", "ALPHA", 1),
+            lineStop("S2", "BETA", 2),
+          ],
+        },
+        {
+          directionId: "0",
+          headsign: "Toward City",
+          loop: true,
+          stops: [
+            lineStop("S1", "ALPHA", 1),
+            lineStop("S3", "GAMMA", 2),
+          ],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/T7650" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/T7650");
+    const user = userEvent.setup();
+    renderApp();
+
+    const tabA = await screen.findByRole("button", { name: "2 stops A" });
+    const tabB = screen.getByRole("button", { name: "2 stops B" });
+    expect(tabA).toHaveAttribute("aria-pressed", "true");
+    expect(tabB).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(tabB);
+
+    expect(tabB).toHaveAttribute("aria-pressed", "true");
+    expect(stopLinks().map((link) => link.textContent)).toEqual([
+      "1 ALPHA",
+      "2 GAMMA",
+    ]);
+  });
+
+  test("loops show the loop note and the repeated terminal stop", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[3],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "Sunway Loop",
+          loop: true,
+          stops: [
+            lineStop("BRT1", "SUNWAY-SETIA JAYA", 1),
+            lineStop("BRT2", "SETIA JAYA", 2),
+            lineStop("BRT1", "SUNWAY-SETIA JAYA", 3),
+          ],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/BRT" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/BRT");
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { name: "Sunway Loop" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Loop · returns to SUNWAY-SETIA JAYA"),
+    ).toBeInTheDocument();
+    expect(stopLinks().map((link) => link.textContent)).toEqual([
+      "1 SUNWAY-SETIA JAYA",
+      "2 SETIA JAYA",
+      "3 SUNWAY-SETIA JAYA",
+    ]);
+    expect(
+      screen.queryByRole("button", { name: "Sunway Loop" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("an empty pattern shows a fallback hint", async () => {
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[4],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "Empty Pattern",
+          loop: false,
+          stops: [],
+        },
+      ],
+    };
+    installRoutesFetch((url) =>
+      url === "/api/routes/AG" ? fakeResponse(detail) : undefined,
+    );
+    window.history.replaceState(null, "", "/#/lines/AG");
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { name: "Empty Pattern" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("No stops listed for this pattern."),
+    ).toBeInTheDocument();
+  });
+
+  test("an unknown line shows the error notice and recovers on Retry", async () => {
+    let calls = 0;
+    const detail: RouteDetailResponse = {
+      route: lineRoutes[4],
+      patterns: [
+        {
+          directionId: "0",
+          headsign: "From Ampang to Sentul Timur",
+          loop: false,
+          stops: [lineStop("AG18", "AMPANG", 1)],
+        },
+      ],
+    };
+    installRoutesFetch((url) => {
+      if (url !== "/api/routes/NOPE") return undefined;
+      calls += 1;
+      if (calls === 1) {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ error: "route not found" }),
+        } as unknown as Response;
+      }
+
+      return fakeResponse(detail);
+    });
+    window.history.replaceState(null, "", "/#/lines/NOPE");
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(
+      await screen.findByText("Could not load line."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /All lines/ })).toHaveAttribute(
+      "href",
+      "#/lines",
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Ampang Line", level: 1 }),
     ).toBeInTheDocument();
   });
 });
