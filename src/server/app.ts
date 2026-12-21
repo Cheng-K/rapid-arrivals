@@ -129,7 +129,7 @@ export function createApp(
       : [];
 
     return c.json({
-      stop: { id: stop.id, name: stop.name },
+      stop: { id: stop.id, name: stop.name, lat: stop.lat, lon: stop.lon },
       serverTime: new Date().toISOString(),
       arrivals,
       vehicles,

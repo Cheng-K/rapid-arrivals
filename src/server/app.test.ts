@@ -395,15 +395,23 @@ describe("GET /api/stops/:id/arrivals", () => {
       "/api/stops/1005840/arrivals",
     );
     const body = (await response.json()) as {
-      stop: { id: string; name: string };
+      stop: { id: string; name: string; lat: number; lon: number };
       serverTime: string;
       arrivals: { provenance: string; etaSec: number }[];
       vehicles: unknown[];
       attribution: string;
     };
+    const stop = index.stopById.get("1005840");
 
     expect(response.status).toBe(200);
-    expect(body.stop).toMatchObject({ id: "1005840" });
+    expect(body.stop).toEqual({
+      id: "1005840",
+      name: stop?.name,
+      lat: stop?.lat,
+      lon: stop?.lon,
+    });
+    expect(typeof body.stop.lat).toBe("number");
+    expect(typeof body.stop.lon).toBe("number");
     expect(body.arrivals[0]).toMatchObject({
       provenance: "live",
       etaSec: 120,
