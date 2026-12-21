@@ -137,6 +137,30 @@ describe("sanitiseReports", () => {
     expect(reports[0]?.vehicleId).toBe("NEW");
     expect(dropped.duplicateTrip).toBe(1);
   });
+
+  test("returns every valid vehicle before trip dedupe for the map path", () => {
+    const now = 1_800_000_000;
+    const first: VehicleReport = {
+      ...kl.reports[0],
+      vehicleId: "A",
+      timestamp: now,
+    };
+    const second: VehicleReport = {
+      ...kl.reports[0],
+      vehicleId: "B",
+      timestamp: now,
+    };
+    const stale: VehicleReport = {
+      ...kl.reports[0],
+      vehicleId: "C",
+      timestamp: now - 301,
+    };
+
+    const { reports, accepted } = sanitiseReports([first, second, stale], now);
+
+    expect(reports).toHaveLength(1);
+    expect(accepted.map((report) => report.vehicleId)).toEqual(["A", "B"]);
+  });
 });
 
 describe("encodeFeeds", () => {

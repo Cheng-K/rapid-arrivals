@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import { realtimeUrl, UpstreamHttpError } from "../shared/upstream";
-import { decodeFeed } from "../shared/realtime/avl";
+import {
+  decodeFeed,
+  encodeFeeds,
+  type VehicleReport,
+} from "../shared/realtime/avl";
 import { sanitiseReports } from "../shared/realtime/sanitise";
 import { createPoller } from "./poller";
 import type { LogFields, Logger } from "./log";
@@ -136,6 +140,138 @@ describe("pollOnce", () => {
     expect(fetchFeed).not.toHaveBeenCalled();
     expect(poller.summary().governorSkips).toBe(2);
     expect(poller.feeds()[0]?.stale).toBe(true);
+  });
+});
+
+describe("positions", () => {
+  const report = (overrides: Partial<VehicleReport> = {}): VehicleReport => ({
+    entityId: "e",
+    vehicleId: "V1",
+    tripId: "shared-trip",
+    routeId: "B1000",
+    startTime: null,
+    startDate: null,
+    timestamp: now - 10,
+    lat: 3.08,
+    lon: 101.61,
+    speed: 4,
+    bearing: 90,
+    ...overrides,
+  });
+
+  test("keeps every accepted vehicle before trip dedupe", async () => {
+    await poller.pollOnce();
+
+    const positions = poller.positions();
+    const klPositions = positions.filter(
+      (position) => position.feed === "rapid-bus-kl",
+    );
+    const rawKl = decodeFeed("rapid-bus-kl", bytes("rapid-bus-kl")).reports;
+
+    expect(klPositions).toHaveLength(67);
+    expect(positions).toHaveLength(67 + 105);
+    expect(new Set(klPositions.map((position) => position.vehicleId))).toEqual(
+      new Set(rawKl.map((item) => item.vehicleId)),
+    );
+    expect(decodeFeed("merged", poller.avl()).reports).toHaveLength(48 + 105);
+  });
+
+  test("exposes the fields the map needs for each vehicle", async () => {
+    await poller.pollOnce();
+
+    const position = poller
+      .positions()
+      .find((item) => item.feed === "rapid-bus-mrtfeeder");
+
+    expect(Object.keys(position ?? {}).sort()).toEqual(
+      [
+        "bearing",
+        "feed",
+        "lat",
+        "lon",
+        "routeId",
+        "speed",
+        "timestamp",
+        "tripId",
+        "vehicleId",
+      ].sort(),
+    );
+  });
+
+  test("dedupes by feed and vehicle id, never by trip id", async () => {
+    const payloads: Record<string, Uint8Array> = {
+      [FEEDS[0]?.url ?? ""]: encodeFeeds([
+        {
+          feed: "rapid-bus-kl",
+          reports: [
+            report({
+              entityId: "a",
+              vehicleId: "V1",
+              timestamp: now - 10,
+              lat: 3.08,
+            }),
+            report({
+              entityId: "b",
+              vehicleId: "V2",
+              timestamp: now - 8,
+              lat: 3.09,
+            }),
+            report({
+              entityId: "c",
+              vehicleId: "V1",
+              timestamp: now - 2,
+              lat: 3.1,
+            }),
+          ],
+        },
+      ]),
+      [FEEDS[1]?.url ?? ""]: encodeFeeds([
+        {
+          feed: "rapid-bus-mrtfeeder",
+          reports: [
+            report({
+              entityId: "d",
+              vehicleId: "V1",
+              tripId: "mrt-trip",
+              timestamp: now - 5,
+              lat: 3.11,
+            }),
+          ],
+        },
+      ]),
+    };
+    fetchFeed.mockImplementation(async (url: string) => payloads[url] as Uint8Array);
+
+    await poller.pollOnce();
+
+    const positions = poller.positions();
+    const klPositions = positions.filter(
+      (position) => position.feed === "rapid-bus-kl",
+    );
+    expect(positions).toHaveLength(3);
+    expect(klPositions.map((position) => position.vehicleId)).toEqual([
+      "V1",
+      "V2",
+    ]);
+    expect(klPositions[0]).toMatchObject({
+      vehicleId: "V1",
+      timestamp: now - 2,
+    });
+    expect(klPositions[0]?.lat).toBeCloseTo(3.1);
+    expect(klPositions[1]).toMatchObject({
+      vehicleId: "V2",
+      timestamp: now - 8,
+    });
+    expect(klPositions[1]?.lat).toBeCloseTo(3.09);
+    const mrtPosition = positions.find(
+      (position) => position.feed === "rapid-bus-mrtfeeder",
+    );
+    expect(mrtPosition).toMatchObject({
+      vehicleId: "V1",
+      tripId: "mrt-trip",
+      timestamp: now - 5,
+    });
+    expect(mrtPosition?.lat).toBeCloseTo(3.11);
   });
 });
 

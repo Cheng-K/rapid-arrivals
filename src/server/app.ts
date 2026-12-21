@@ -3,6 +3,8 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { nearestStops, routesForStop, searchStops } from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
+import { vehiclesForStop } from "./positions.ts";
+import type { VehiclePosition } from "./poller.ts";
 import {
   unconfiguredTransitClockStatus,
   type TransitClockStatus,
@@ -18,6 +20,7 @@ export interface RealtimeHandlers {
   feeds: () => unknown;
   recordActivity: () => void;
   arrivals?: (stopId: string) => Promise<ArrivalRow[]>;
+  positions?: () => VehiclePosition[];
   transitclock?: () => TransitClockStatus;
 }
 
@@ -121,11 +124,15 @@ export function createApp(
     if (!stop) return c.json({ error: "stop not found" }, 404);
 
     const arrivals = realtime?.arrivals ? await realtime.arrivals(stop.id) : [];
+    const vehicles = realtime?.positions
+      ? vehiclesForStop(index, stop, realtime.positions())
+      : [];
 
     return c.json({
       stop: { id: stop.id, name: stop.name },
       serverTime: new Date().toISOString(),
       arrivals,
+      vehicles,
       attribution: ATTRIBUTION,
     });
   });
