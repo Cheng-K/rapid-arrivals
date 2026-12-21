@@ -91,11 +91,29 @@ export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, "");
 
   if (path === "/about") return { name: "about" };
+  if (path === "/lines") return { name: "lines" };
+
+  const line = /^\/lines\/([^/]+)$/.exec(path);
+  if (line) {
+    const id = decodeSegment(line[1]);
+    if (id !== null) return { name: "line", id };
+  }
 
   const stop = /^\/stop\/([^/]+)$/.exec(path);
-  if (stop) return { name: "stop", id: decodeURIComponent(stop[1]) };
+  if (stop) {
+    const id = decodeSegment(stop[1]);
+    if (id !== null) return { name: "stop", id };
+  }
 
   return { name: "home" };
+}
+
+function decodeSegment(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
 }
 
 function parseHex(value: string): [number, number, number] | null {

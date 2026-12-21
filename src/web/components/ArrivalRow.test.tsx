@@ -82,6 +82,26 @@ describe("ArrivalRow", () => {
     expect(screen.getByText("KL Sentral")).toBeInTheDocument();
   });
 
+  test("route block links to the line screen", () => {
+    render(<ArrivalRow row={base} elapsedSec={0} />);
+
+    const link = screen.getByRole("link", { name: "Line 821" });
+    expect(link).toHaveAttribute("href", "#/lines/R1");
+    expect(link).toHaveClass("route-block");
+    expect(link).toHaveTextContent("821");
+  });
+
+  test("encodes the route id in the line link", () => {
+    render(
+      <ArrivalRow row={{ ...base, routeId: "U 3030" }} elapsedSec={0} />,
+    );
+
+    expect(screen.getByRole("link", { name: "Line 821" })).toHaveAttribute(
+      "href",
+      "#/lines/U%203030",
+    );
+  });
+
   test("demotes rows at ten minutes of age to last known", () => {
     render(
       <ArrivalRow row={{ ...base, etaSec: 120, ageSec: 90 }} elapsedSec={600} />,

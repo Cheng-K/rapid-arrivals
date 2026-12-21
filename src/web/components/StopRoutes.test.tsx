@@ -92,6 +92,56 @@ describe("StopRoutes", () => {
     expect(screen.getByText("MRL")).toBeInTheDocument();
   });
 
+  test("bus route badges link to the line screen", () => {
+    render(<StopRoutes routes={[busRoute("151")]} />);
+
+    const link = screen.getByRole("link", { name: "BUS 151 · Route 151" });
+    expect(link).toHaveAttribute("href", "#/lines/bus-151");
+    expect(link).toHaveTextContent("151");
+    expect(link).toHaveClass("route-badge");
+  });
+
+  test("encodes route ids in bus line links", () => {
+    render(
+      <StopRoutes routes={[{ ...busRoute("151"), id: "U 3030" }]} />,
+    );
+
+    expect(screen.getByRole("link", { name: /BUS 151/ })).toHaveAttribute(
+      "href",
+      "#/lines/U%203030",
+    );
+  });
+
+  test("rail route rows link to the line screen and keep the badge inside", () => {
+    render(<StopRoutes routes={[railRoute("lrt", "AGL")]} />);
+
+    const link = screen.getByRole("link", {
+      name: "LRT AGL · Ampang Line",
+    });
+    expect(link).toHaveAttribute("href", "#/lines/rail-AGL");
+    expect(link).toHaveTextContent("AGL");
+    expect(link).toHaveTextContent("Ampang Line");
+  });
+
+  test("rail rows link to the line screen even when the badge is hidden", () => {
+    const brtRoute: StopRoute = {
+      id: "BRT1",
+      shortName: "BRT",
+      longName: "BRT Sunway Line",
+      color: "007A33",
+      textColor: "FFFFFF",
+      mode: "brt",
+    };
+    const { container } = render(<StopRoutes routes={[brtRoute]} />);
+
+    const link = screen.getByRole("link", {
+      name: "BRT BRT · BRT Sunway Line",
+    });
+    expect(link).toHaveAttribute("href", "#/lines/BRT1");
+    expect(link).toHaveTextContent("BRT Sunway Line");
+    expect(container.querySelector(".route-badge")).toBeNull();
+  });
+
   test("maps each mode to its Font Awesome 6 glyph", () => {
     expect(renderedModeIconPath(busRoute("151"))).toBe(iconPath(FaBus));
 
