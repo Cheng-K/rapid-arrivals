@@ -15,7 +15,12 @@ const arrivalsFor = (
   etaSec = 125,
   serverTime = new Date().toISOString(),
 ): ArrivalsResponse => ({
-  stop: { id: STOP_ID, name: STOP_NAME },
+  stop: {
+    id: STOP_ID,
+    name: STOP_NAME,
+    lat: 3.082856,
+    lon: 101.612238,
+  },
   serverTime,
   arrivals: [
     {
@@ -31,6 +36,7 @@ const arrivalsFor = (
       vehicleId: "V1",
     },
   ],
+  vehicles: [],
   attribution: "Data by data.gov.my, CC BY 4.0",
 });
 

@@ -51,7 +51,7 @@ export default defineConfig({
             urlPattern: /\/api\/stops\/[^/]+\/arrivals$/,
             handler: "StaleWhileRevalidate",
             options: {
-              cacheName: "arrivals",
+              cacheName: "arrivals-v2",
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 100, maxAgeSeconds: WEEK_SECONDS },
             },
