@@ -66,6 +66,35 @@ interface StopSummary {
   routes?: StopRouteSummary[];
 }
 
+interface RouteListItemBody {
+  id: string;
+  shortName: string;
+  longName: string;
+  color: string;
+  textColor: string;
+  mode: string;
+  agencyId: string;
+  directionCount: number;
+  stopCount: number;
+}
+
+interface RouteStopBody {
+  id: string;
+  name: string;
+  code: string;
+  desc: string;
+  lat: number;
+  lon: number;
+  sequence: number;
+}
+
+interface RoutePatternBody {
+  directionId: string;
+  headsign: string;
+  loop: boolean;
+  stops: RouteStopBody[];
+}
+
 async function json<T>(path: string): Promise<T> {
   return (await get(path)).json() as Promise<T>;
 }
@@ -183,6 +212,175 @@ describe("GET /api/stops/:id", () => {
 
   test("404s for an unknown stop", async () => {
     expect((await get("/api/stops/does-not-exist")).status).toBe(404);
+  });
+});
+
+describe("GET /api/routes", () => {
+  test("lists all 238 routes with mode, agency and counts", async () => {
+    const response = await get("/api/routes");
+    const body = (await response.json()) as { routes: RouteListItemBody[] };
+
+    expect(response.status).toBe(200);
+    expect(body.routes).toHaveLength(238);
+    expect(body.routes.find((route) => route.id === "AG")).toEqual({
+      id: "AG",
+      shortName: "AGL",
+      longName: "Ampang Line",
+      color: "e57200",
+      textColor: "FFFFFF",
+      mode: "lrt",
+      agencyId: "rapidrail",
+      directionCount: 2,
+      stopCount: 18,
+    });
+    expect(body.routes.find((route) => route.id === "P0040")).toMatchObject({
+      agencyId: "rapidkl",
+      directionCount: 1,
+      stopCount: 37,
+    });
+  });
+
+  test("filters by q across short name, long name and id", async () => {
+    const byShortName = await json<{ routes: { id: string }[] }>(
+      "/api/routes?q=pj04",
+    );
+    const byLongName = await json<{ routes: { id: string }[] }>(
+      "/api/routes?q=ampang%20line",
+    );
+    const byId = await json<{ routes: { id: string }[] }>(
+      "/api/routes?q=U3030",
+    );
+
+    expect(byShortName.routes.map((route) => route.id)).toEqual(["P0040"]);
+    expect(byLongName.routes.map((route) => route.id)).toEqual(["AG"]);
+    expect(byId.routes.map((route) => route.id)).toEqual(["U3030"]);
+  });
+
+  test("filters each mode and excludes other modes", async () => {
+    const expected: [string, number][] = [
+      ["bus", 230],
+      ["lrt", 4],
+      ["mrt", 2],
+      ["mrl", 1],
+      ["brt", 1],
+    ];
+
+    for (const [mode, count] of expected) {
+      const body = await json<{ routes: RouteListItemBody[] }>(
+        `/api/routes?mode=${mode}`,
+      );
+
+      expect(body.routes).toHaveLength(count);
+      expect(body.routes.every((route) => route.mode === mode)).toBe(true);
+    }
+  });
+
+  test("accepts an upper-case mode", async () => {
+    const body = await json<{ routes: RouteListItemBody[] }>(
+      "/api/routes?mode=LRT",
+    );
+
+    expect(body.routes.map((route) => route.id)).toEqual([
+      "AG",
+      "KJ",
+      "SA",
+      "PH",
+    ]);
+  });
+
+  test("combines q and mode with AND", async () => {
+    const lrt = await json<{ routes: { id: string }[] }>(
+      "/api/routes?mode=lrt&q=ampang",
+    );
+    const bus = await json<{ routes: { id: string }[] }>(
+      "/api/routes?mode=bus&q=ampang",
+    );
+
+    expect(lrt.routes.map((route) => route.id)).toEqual(["AG"]);
+    expect(bus.routes.length).toBeGreaterThan(0);
+    expect(bus.routes.some((route) => route.id === "AG")).toBe(false);
+  });
+
+  test("rejects an unknown mode", async () => {
+    const response = await get("/api/routes?mode=tram");
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "unknown mode" });
+  });
+});
+
+describe("GET /api/routes/:id", () => {
+  test("returns the route and ordered patterns with full stop fields", async () => {
+    const response = await get("/api/routes/AG");
+    const body = (await response.json()) as {
+      route: RouteListItemBody;
+      patterns: RoutePatternBody[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.route).toMatchObject({
+      id: "AG",
+      shortName: "AGL",
+      longName: "Ampang Line",
+      mode: "lrt",
+      agencyId: "rapidrail",
+      directionCount: 2,
+      stopCount: 18,
+    });
+    expect(body.patterns).toHaveLength(2);
+    expect(body.patterns.map((pattern) => pattern.directionId)).toEqual([
+      "0",
+      "1",
+    ]);
+    expect(body.patterns[0]).toMatchObject({
+      directionId: "0",
+      headsign: "From Ampang to Sentul Timur",
+      loop: false,
+    });
+    expect(body.patterns[0].stops).toHaveLength(18);
+    expect(body.patterns[0].stops[0]).toEqual({
+      id: "AG18",
+      name: "AMPANG",
+      code: "",
+      desc: "",
+      lat: 3.150318,
+      lon: 101.760049,
+      sequence: 1,
+    });
+    expect(body.patterns[0].stops[17]).toMatchObject({
+      id: "AG1",
+      name: "SENTUL TIMUR",
+      sequence: 18,
+    });
+    expect(body.patterns[1].stops[0]).toMatchObject({ id: "AG1", sequence: 1 });
+    expect(body.patterns[1].stops[17]).toMatchObject({
+      id: "AG18",
+      sequence: 18,
+    });
+  });
+
+  test("keeps variant patterns under one direction", async () => {
+    const body = await json<{
+      route: RouteListItemBody;
+      patterns: RoutePatternBody[];
+    }>("/api/routes/P0040");
+
+    expect(body.route.directionCount).toBe(1);
+    expect(body.route.stopCount).toBe(37);
+    expect(body.patterns).toHaveLength(2);
+    expect(
+      body.patterns.every((pattern) => pattern.directionId === "0"),
+    ).toBe(true);
+    expect(body.patterns.map((pattern) => pattern.stops.length)).toEqual([
+      33, 37,
+    ]);
+  });
+
+  test("404s for an unknown route", async () => {
+    const response = await get("/api/routes/does-not-exist");
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "route not found" });
   });
 });
 

@@ -104,6 +104,22 @@ describe("parseHash", () => {
     });
     expect(parseHash("#/anything-else")).toEqual({ name: "home" });
   });
+
+  test("routes lines list and line detail with encoded ids", () => {
+    expect(parseHash("#/lines")).toEqual({ name: "lines" });
+    expect(parseHash("#/lines/AG")).toEqual({ name: "line", id: "AG" });
+    expect(parseHash("#/lines/U%203030")).toEqual({
+      name: "line",
+      id: "U 3030",
+    });
+    expect(parseHash("#/lines/")).toEqual({ name: "home" });
+    expect(parseHash("#/lines/AG/extra")).toEqual({ name: "home" });
+  });
+
+  test("falls back home on malformed percent-encoded ids", () => {
+    expect(parseHash("#/lines/%E0%A4%A")).toEqual({ name: "home" });
+    expect(parseHash("#/stop/%E0%A4%A")).toEqual({ name: "home" });
+  });
 });
 
 describe("isLastKnown", () => {
