@@ -42,6 +42,7 @@ export interface GtfsIndex {
   stops: Stop[];
   stopById: Map<string, Stop>;
   routeById: Map<string, RouteSummary>;
+  routeIdByTrip: Map<string, string>;
   agencyIdByRoute: Map<string, string>;
   routeIdsByStop: Map<string, string[]>;
   patternsByRoute: Map<string, RoutePattern[]>;
@@ -85,6 +86,9 @@ export function buildIndex(
   const tripById = new Map(
     (tables["trips.txt"] ?? []).map((row) => [row.trip_id, row]),
   );
+  const routeIdByTrip = new Map(
+    (tables["trips.txt"] ?? []).map((row) => [row.trip_id, row.route_id]),
+  );
 
   const routesByStop = new Map<string, Set<string>>();
   const stopTimesByTrip = new Map<string, GtfsRow[]>();
@@ -110,6 +114,7 @@ export function buildIndex(
     stops,
     stopById,
     routeById,
+    routeIdByTrip,
     agencyIdByRoute,
     routeIdsByStop,
     patternsByRoute: buildPatterns(
@@ -347,7 +352,7 @@ export function nearestStops(
     .slice(0, limit);
 }
 
-function distanceMetres(
+export function distanceMetres(
   lat1: number,
   lon1: number,
   lat2: number,

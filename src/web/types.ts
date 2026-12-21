@@ -36,10 +36,23 @@ export interface Arrival {
   windowEnd?: string;
 }
 
+export interface Vehicle {
+  vehicleId: string;
+  routeId: string;
+  routeShortName: string;
+  routeColor: string;
+  routeTextColor: string;
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  reportedAt: string;
+}
+
 export interface ArrivalsResponse {
-  stop: { id: string; name: string };
+  stop: { id: string; name: string; lat: number; lon: number };
   serverTime: string;
   arrivals: Arrival[];
+  vehicles: Vehicle[];
   attribution: string;
 }
 

@@ -5,6 +5,7 @@ import {
 } from "../shared/realtime/avl.ts";
 import {
   sanitiseReports,
+  type CompleteReport,
   type DropCounts,
 } from "../shared/realtime/sanitise.ts";
 import type { Logger } from "./log.ts";
@@ -36,9 +37,22 @@ export interface PollerDeps {
   logger?: Logger;
 }
 
+export interface VehiclePosition {
+  feed: string;
+  vehicleId: string;
+  tripId: string | null;
+  routeId: string | null;
+  lat: number | null;
+  lon: number | null;
+  bearing: number | null;
+  speed: number | null;
+  timestamp: number | null;
+}
+
 export interface Poller {
   pollOnce: () => Promise<void>;
   avl: () => Uint8Array;
+  positions: () => VehiclePosition[];
   feeds: () => FeedStatus[];
   summary: () => { gateSkips: number; governorSkips: number };
   vehicleAge: (vehicleId: string, at: number) => number | null;
@@ -52,11 +66,44 @@ const emptyDrops = (): DropCounts => ({
   duplicateTrip: 0,
 });
 
+function dedupePositions(
+  feed: string,
+  reports: CompleteReport[],
+): VehiclePosition[] {
+  const byVehicle = new Map<string, VehiclePosition>();
+
+  for (const report of reports) {
+    const key = `${feed}|${report.vehicleId}`;
+    const existing = byVehicle.get(key);
+    if (
+      existing?.timestamp != null &&
+      existing.timestamp >= report.timestamp
+    ) {
+      continue;
+    }
+
+    byVehicle.set(key, {
+      feed,
+      vehicleId: report.vehicleId,
+      tripId: report.tripId,
+      routeId: report.routeId,
+      lat: report.lat,
+      lon: report.lon,
+      bearing: report.bearing,
+      speed: report.speed,
+      timestamp: report.timestamp,
+    });
+  }
+
+  return [...byVehicle.values()];
+}
+
 export function createPoller(deps: PollerDeps): Poller {
   const states = deps.feeds.map((feed) => ({
     feed,
     headerTimestamp: null as number | null,
     reports: [] as VehicleReport[],
+    positions: [] as VehiclePosition[],
     consecutive429: 0,
     status: {
       name: feed.name,
@@ -102,12 +149,13 @@ export function createPoller(deps: PollerDeps): Poller {
             state.feed.name,
             await deps.fetchFeed(state.feed.url),
           );
-          const { reports, dropped } = sanitiseReports(
+          const { reports, accepted, dropped } = sanitiseReports(
             decoded.reports,
             polledAt,
           );
 
           state.reports = reports;
+          state.positions = dedupePositions(state.feed.name, accepted);
           state.headerTimestamp = decoded.headerTimestamp;
           state.consecutive429 = 0;
           state.status = {
@@ -184,6 +232,10 @@ export function createPoller(deps: PollerDeps): Poller {
           reports: state.reports,
         })),
       );
+    },
+
+    positions() {
+      return states.flatMap((state) => state.positions);
     },
 
     feeds() {
