@@ -60,7 +60,35 @@ export interface SearchResponse {
   stops: Stop[];
 }
 
+export interface LineStop extends Stop {
+  sequence: number;
+}
+
+export interface LinePattern {
+  directionId: string;
+  headsign: string;
+  loop: boolean;
+  stops: LineStop[];
+}
+
+export interface RouteListItem extends StopRoute {
+  agencyId: string;
+  directionCount: number;
+  stopCount: number;
+}
+
+export interface RoutesResponse {
+  routes: RouteListItem[];
+}
+
+export interface RouteDetailResponse {
+  route: RouteListItem;
+  patterns: LinePattern[];
+}
+
 export type Route =
   | { name: "home" }
   | { name: "about" }
-  | { name: "stop"; id: string };
+  | { name: "stop"; id: string }
+  | { name: "lines" }
+  | { name: "line"; id: string };

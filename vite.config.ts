@@ -65,6 +65,24 @@ export default defineConfig({
               expiration: { maxEntries: 50, maxAgeSeconds: WEEK_SECONDS },
             },
           },
+          {
+            urlPattern: /\/api\/routes(\?.*)?$/,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "routes",
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 50, maxAgeSeconds: WEEK_SECONDS },
+            },
+          },
+          {
+            urlPattern: /\/api\/routes\/[^/]+$/,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "route-detail",
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 100, maxAgeSeconds: WEEK_SECONDS },
+            },
+          },
         ],
       },
     }),
