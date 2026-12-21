@@ -74,6 +74,7 @@ const server = serve({
     index,
     {
       avl: poller?.avl,
+      positions: poller?.positions,
       feeds: () => poller?.feeds() ?? [],
       recordActivity: gate.record,
       arrivals: (stopId) =>

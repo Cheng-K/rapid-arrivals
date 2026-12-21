@@ -26,8 +26,15 @@ export interface DropCounts {
 const MAX_AGE_SECS = 5 * 60;
 const MAX_FUTURE_SECS = 2 * 60;
 
+export type CompleteReport = VehicleReport & {
+  timestamp: number;
+  lat: number;
+  lon: number;
+};
+
 export interface SanitiseResult {
   reports: VehicleReport[];
+  accepted: CompleteReport[];
   dropped: DropCounts;
 }
 
@@ -43,7 +50,7 @@ export function sanitiseReports(
     offMap: 0,
     duplicateTrip: 0,
   };
-  const kept: VehicleReport[] = [];
+  const kept: CompleteReport[] = [];
 
   for (const report of reports) {
     if (!isComplete(report)) {
@@ -70,14 +77,10 @@ export function sanitiseReports(
     kept.push(report.speed === 0 ? { ...report, bearing: null } : report);
   }
 
-  return { reports: dedupeByTrip(kept, dropped), dropped };
+  return { reports: dedupeByTrip(kept, dropped), accepted: kept, dropped };
 }
 
-function isComplete(report: VehicleReport): report is VehicleReport & {
-  timestamp: number;
-  lat: number;
-  lon: number;
-} {
+function isComplete(report: VehicleReport): report is CompleteReport {
   return (
     report.timestamp !== null &&
     report.lat !== null &&

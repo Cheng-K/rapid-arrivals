@@ -512,6 +512,7 @@ describe("realtime routes", () => {
     );
     const body = (await response.json()) as {
       arrivals: { provenance: string; headwaySec: number }[];
+      vehicles: unknown[];
     };
 
     expect(response.status).toBe(200);
@@ -519,6 +520,7 @@ describe("realtime routes", () => {
       provenance: "scheduled_headway",
       headwaySec: 360,
     });
+    expect(body.vehicles).toEqual([]);
   });
 });
 
@@ -591,20 +593,90 @@ describe("GET /api/stops/:id/arrivals", () => {
       "/api/stops/1005840/arrivals",
     );
     const body = (await response.json()) as {
-      stop: { id: string; name: string };
+      stop: { id: string; name: string; lat: number; lon: number };
       serverTime: string;
       arrivals: { provenance: string; etaSec: number }[];
+      vehicles: unknown[];
       attribution: string;
     };
+    const stop = index.stopById.get("1005840");
 
     expect(response.status).toBe(200);
-    expect(body.stop).toMatchObject({ id: "1005840" });
+    expect(body.stop).toEqual({
+      id: "1005840",
+      name: stop?.name,
+      lat: stop?.lat,
+      lon: stop?.lon,
+    });
+    expect(typeof body.stop.lat).toBe("number");
+    expect(typeof body.stop.lon).toBe("number");
     expect(body.arrivals[0]).toMatchObject({
       provenance: "live",
       etaSec: 120,
     });
+    expect(body.vehicles).toEqual([]);
     expect(body.attribution).toContain("data.gov.my");
     expect(Number.isNaN(Date.parse(body.serverTime))).toBe(false);
+  });
+
+  test("returns an empty vehicles array when no realtime handler is wired", async () => {
+    const body = await json<{ arrivals: unknown[]; vehicles: unknown[] }>(
+      "/api/stops/1005840/arrivals",
+    );
+
+    expect(body.arrivals).toEqual([]);
+    expect(body.vehicles).toEqual([]);
+  });
+
+  test("includes nearby vehicles from the poller", async () => {
+    const app = createApp(index, {
+      avl: () => new Uint8Array(),
+      feeds: () => [],
+      recordActivity: vi.fn(),
+      positions: () => [
+        {
+          feed: "rapid-bus-kl",
+          vehicleId: "V1",
+          tripId: "weekday_B1000_B100002_0",
+          routeId: "B1000",
+          lat: 3.082856,
+          lon: 101.612238,
+          bearing: 45,
+          speed: 3,
+          timestamp: 1_800_000_000,
+        },
+      ],
+    });
+
+    const response = await app.request("/api/stops/1005840/arrivals");
+    const body = (await response.json()) as {
+      vehicles: {
+        vehicleId: string;
+        routeId: string;
+        routeShortName: string;
+        routeColor: string;
+        routeTextColor: string;
+        lat: number;
+        lon: number;
+        bearing: number | null;
+        reportedAt: string;
+      }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.vehicles).toEqual([
+      {
+        vehicleId: "V1",
+        routeId: "B1000",
+        routeShortName: "SUNWAY LINE",
+        routeColor: "21618C",
+        routeTextColor: "FFFFFF",
+        lat: 3.082856,
+        lon: 101.612238,
+        bearing: 45,
+        reportedAt: new Date(1_800_000_000 * 1000).toISOString(),
+      },
+    ]);
   });
 
   test("404s for an unknown stop", async () => {

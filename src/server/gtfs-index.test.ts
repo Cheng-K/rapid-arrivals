@@ -6,6 +6,7 @@ import { mergeFeeds, type FeedTables } from "../shared/gtfs/normalise";
 import { readZipEntries } from "../shared/gtfs/zip";
 import {
   buildIndex,
+  distanceMetres,
   listRoutes,
   routeDetail,
   type GtfsIndex,
@@ -476,5 +477,24 @@ describe("route listing and detail", () => {
     });
     expect(routeDetail(index, "AG")?.patterns).toHaveLength(2);
     expect(routeDetail(index, "does-not-exist")).toBeUndefined();
+  });
+});
+
+describe("buildIndex", () => {
+  test("keeps the trip to static route mapping, including mrtfeeder", () => {
+    expect(index.routeIdByTrip.get("261030030200S8")).toBe("30000094");
+    expect(index.routeById.get("30000094")?.shortName).toBe("T453");
+    expect(index.routeIdByTrip.get("weekday_B1000_B100002_0")).toBe("B1000");
+  });
+});
+
+describe("distanceMetres", () => {
+  test("computes great-circle metres between two points", () => {
+    expect(
+      distanceMetres(3.082856, 101.612238, 3.082856, 101.612238),
+    ).toBe(0);
+    expect(
+      distanceMetres(3.082856, 101.612238, 3.092856, 101.612238),
+    ).toBeCloseTo(1111.95, 0);
   });
 });
