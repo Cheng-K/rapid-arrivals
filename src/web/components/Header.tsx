@@ -7,9 +7,6 @@ export function Header() {
         Rapid Arrivals
       </a>
       <div className="header-end">
-        <a className="header-link" href="#/lines">
-          Lines
-        </a>
         <span className="header-date">{formatHeaderDate(new Date())}</span>
       </div>
     </header>

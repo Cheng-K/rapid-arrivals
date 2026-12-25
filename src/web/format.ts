@@ -49,10 +49,7 @@ export function blockColors(
   }
 
   const inkRgb = parseHex(INK) as [number, number, number];
-  if (
-    backgroundRgb &&
-    contrastRatio(backgroundRgb, inkRgb) >= MIN_CONTRAST
-  ) {
+  if (backgroundRgb && contrastRatio(backgroundRgb, inkRgb) >= MIN_CONTRAST) {
     return {
       background: `#${toHex(backgroundRgb)}`,
       color: INK,
@@ -87,11 +84,21 @@ export function isLastKnown(ageSec: number): boolean {
   return ageSec >= LAST_KNOWN_AFTER_SEC;
 }
 
+export function formatRm(amount: string): string {
+  const value = Number(amount);
+
+  return Number.isFinite(value) ? `RM ${value.toFixed(2)}` : `RM ${amount}`;
+}
+
 export function parseHash(hash: string): Route {
-  const path = hash.replace(/^#/, "");
+  const raw = hash.replace(/^#/, "");
+  const queryStart = raw.indexOf("?");
+  const path = queryStart === -1 ? raw : raw.slice(0, queryStart);
+  const query = queryStart === -1 ? "" : raw.slice(queryStart + 1);
 
   if (path === "/about") return { name: "about" };
   if (path === "/lines") return { name: "lines" };
+  if (path === "/fare") return parseFareRoute(query);
 
   const line = /^\/lines\/([^/]+)$/.exec(path);
   if (line) {
@@ -108,9 +115,28 @@ export function parseHash(hash: string): Route {
   return { name: "home" };
 }
 
+function parseFareRoute(query: string): Route {
+  const params = new URLSearchParams(query);
+  const route: { name: "fare"; from?: string; to?: string } = {
+    name: "fare",
+  };
+
+  for (const key of ["from", "to"] as const) {
+    const raw = params.get(key);
+    if (!raw) continue;
+
+    const decoded = decodeSegment(raw);
+    if (decoded !== null) route[key] = decoded;
+  }
+
+  return route;
+}
+
 function decodeSegment(value: string): string | null {
   try {
-    return decodeURIComponent(value);
+    const decoded = decodeURIComponent(value);
+
+    return decoded.includes("\uFFFD") ? null : decoded;
   } catch {
     return null;
   }

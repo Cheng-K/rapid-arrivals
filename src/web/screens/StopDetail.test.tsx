@@ -163,7 +163,11 @@ describe("StopDetail manual refresh", () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("?refresh=1")) {
-        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          json: async () => ({}),
+        });
       }
       return Promise.resolve({
         ok: true,
@@ -193,6 +197,52 @@ describe("StopDetail manual refresh", () => {
         name: `Refresh arrivals at ${STOP_NAME}`,
       }),
     ).toBeEnabled();
+  });
+});
+
+describe("StopDetail fare entry", () => {
+  test("shows the quiet fare link for a fare-supported stop", async () => {
+    const body = arrivalsFor([]);
+    body.stop = { ...body.stop, fareSupported: true };
+    installFetch(body);
+    renderDetail();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Check fare from this stop →" }),
+    ).toHaveAttribute("href", `#/fare?from=${STOP_ID}`);
+  });
+
+  test("encodes the stop id in the fare link", async () => {
+    const body = arrivalsFor([]);
+    body.stop = { ...body.stop, id: "AG 1", fareSupported: true };
+    installFetch(body);
+    renderDetail();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Check fare from this stop →" }),
+    ).toHaveAttribute("href", "#/fare?from=AG%201");
+  });
+
+  test("hides the fare link for bus stops and legacy cached payloads", async () => {
+    const bus = arrivalsFor([]);
+    bus.stop = { ...bus.stop, fareSupported: false };
+    installFetch(bus);
+    const first = renderDetail();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Check fare from this stop →" }),
+    ).not.toBeInTheDocument();
+    first.unmount();
+
+    installFetch(arrivalsFor([]));
+    renderDetail();
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Check fare from this stop →" }),
+    ).not.toBeInTheDocument();
   });
 });
 

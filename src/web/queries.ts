@@ -10,6 +10,8 @@ import {
   fetchArrivals,
   fetchArrivalsFresh,
   RefreshTimeoutError,
+  fetchFare,
+  fetchFareStops,
   fetchRouteDetail,
   fetchRoutes,
   fetchStopSearch,
@@ -104,6 +106,23 @@ export function routeDetailQueryOptions(id: string) {
   return queryOptions({
     queryKey: ["route", id],
     queryFn: ({ signal }) => fetchRouteDetail(id, signal),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function fareQueryOptions(from: string, to: string) {
+  return queryOptions({
+    queryKey: ["fare", from, to],
+    queryFn: ({ signal }) => fetchFare(from, to, signal),
+    enabled: from.length > 0 && to.length > 0 && from !== to,
+  });
+}
+
+export function fareStopsQueryOptions(query: string) {
+  return queryOptions({
+    queryKey: ["stops", "fare", query],
+    queryFn: ({ signal }) => fetchFareStops(query, signal),
+    enabled: query.length > 0,
     staleTime: 5 * 60_000,
   });
 }

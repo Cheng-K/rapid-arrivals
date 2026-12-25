@@ -6,6 +6,7 @@ import {
   formatCountdown,
   formatHeaderDate,
   formatHeadway,
+  formatRm,
   isLastKnown,
   parseHash,
 } from "./format";
@@ -119,6 +120,48 @@ describe("parseHash", () => {
   test("falls back home on malformed percent-encoded ids", () => {
     expect(parseHash("#/lines/%E0%A4%A")).toEqual({ name: "home" });
     expect(parseHash("#/stop/%E0%A4%A")).toEqual({ name: "home" });
+  });
+});
+
+describe("parseHash fare", () => {
+  test("routes the fare screen with and without from and to params", () => {
+    expect(parseHash("#/fare")).toEqual({ name: "fare" });
+    expect(parseHash("#/fare?")).toEqual({ name: "fare" });
+    expect(parseHash("#/fare?from=KJ15")).toEqual({
+      name: "fare",
+      from: "KJ15",
+    });
+    expect(parseHash("#/fare?from=KJ15&to=MR1")).toEqual({
+      name: "fare",
+      from: "KJ15",
+      to: "MR1",
+    });
+    expect(parseHash("#/fare?to=MR1")).toEqual({ name: "fare", to: "MR1" });
+  });
+
+  test("decodes encoded stop ids and drops empty or malformed ones", () => {
+    expect(parseHash("#/fare?from=AG%201&to=MR1")).toEqual({
+      name: "fare",
+      from: "AG 1",
+      to: "MR1",
+    });
+    expect(parseHash("#/fare?from=&to=MR1")).toEqual({
+      name: "fare",
+      to: "MR1",
+    });
+    expect(parseHash("#/fare?from=%E0%A4%A&to=MR1")).toEqual({
+      name: "fare",
+      to: "MR1",
+    });
+  });
+});
+
+describe("formatRm", () => {
+  test("formats string amounts as two-decimal RM", () => {
+    expect(formatRm("4.00")).toBe("RM 4.00");
+    expect(formatRm("3.5")).toBe("RM 3.50");
+    expect(formatRm("12")).toBe("RM 12.00");
+    expect(formatRm("1.90")).toBe("RM 1.90");
   });
 });
 

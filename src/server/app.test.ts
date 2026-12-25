@@ -14,6 +14,11 @@ import { readZipEntries } from "../shared/gtfs/zip";
 import { createApp } from "./app";
 import { createRateLimiter } from "./rate-limit";
 import { buildIndex, type GtfsIndex } from "./gtfs-index";
+import {
+  FareServiceError,
+  type FareBreakdown,
+  type FareService,
+} from "./fares";
 
 const FIXTURES = join(
   import.meta.dirname,
@@ -215,6 +220,135 @@ describe("GET /api/stops/:id", () => {
   });
 });
 
+describe("GET /api/fares validation", () => {
+  test("400s when either stop is missing or empty", async () => {
+    for (const path of [
+      "/api/fares",
+      "/api/fares?from=KG16",
+      "/api/fares?to=KG16",
+      "/api/fares?from=KG16&to=",
+      "/api/fares?from=&to=BRT1",
+    ]) {
+      const response = await get(path);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "from and to are required",
+      });
+    }
+  });
+
+  test("400s for an unknown stop or a bus stop", async () => {
+    for (const path of [
+      "/api/fares?from=nope&to=KG16",
+      "/api/fares?from=KG16&to=nope",
+      "/api/fares?from=1005840&to=KG16",
+      "/api/fares?from=KG16&to=1005834",
+    ]) {
+      const response = await get(path);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "unsupported stop" });
+    }
+  });
+
+  test("400s when both stops are the same", async () => {
+    const response = await get("/api/fares?from=KG16&to=KG16");
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "from and to must be different",
+    });
+  });
+
+  test("503s for a valid request when no fare service is configured", async () => {
+    const response = await get("/api/fares?from=KG16&to=BRT1");
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "fare service unavailable",
+    });
+  });
+});
+
+describe("GET /api/fares/stops validation", () => {
+  test("400s when q is missing or empty", async () => {
+    for (const path of ["/api/fares/stops", "/api/fares/stops?q="]) {
+      const response = await get(path);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "provide q" });
+    }
+  });
+});
+
+describe("GET /api/fares", () => {
+  const breakdown: FareBreakdown = {
+    adult: "4.00",
+    cash: "4.00",
+    cashless: "3.50",
+    concession: "1.90",
+    fare: "4.00",
+  };
+  const appWithFares = (fares: FareService) =>
+    createApp(index, undefined, { fares });
+
+  test("returns fares from the injected service", async () => {
+    const fares = vi.fn<FareService["fares"]>(async () => breakdown);
+
+    const response = await appWithFares({ fares }).request(
+      "/api/fares?from=KG16&to=BRT1",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ fares: breakdown });
+    expect(fares).toHaveBeenCalledWith("KG16", "BRT1");
+  });
+
+  test("502s when the fare service fails", async () => {
+    const fares = vi.fn<FareService["fares"]>(async () => {
+      throw new FareServiceError("fare service -> HTTP 502");
+    });
+
+    const response = await appWithFares({ fares }).request(
+      "/api/fares?from=KG16&to=BRT1",
+    );
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error: "fare service unavailable",
+    });
+  });
+});
+
+describe("GET /api/fares/stops", () => {
+  test("returns only fare-supported stops with their routes", async () => {
+    const response = await get("/api/fares/stops?q=setia%20jaya");
+    const body = (await response.json()) as { stops: StopSummary[] };
+
+    expect(response.status).toBe(200);
+    expect(body.stops.map((stop) => stop.id)).toEqual(["BRT1"]);
+    expect(body.stops[0]?.routes).toEqual([
+      {
+        id: "BRT",
+        shortName: "BRT",
+        longName: "Sunway Line",
+        color: "115740",
+        textColor: "FFFFFF",
+        mode: "brt",
+      },
+    ]);
+  });
+
+  test("finds fare-supported stops by id", async () => {
+    const response = await get("/api/fares/stops?q=kg16");
+    const body = (await response.json()) as { stops: StopSummary[] };
+
+    expect(body.stops.map((stop) => stop.id)).toEqual(["KG16"]);
+    expect(body.stops[0]?.routes?.map((route) => route.mode)).toEqual(["mrt"]);
+  });
+});
+
 describe("GET /api/routes", () => {
   test("lists all 238 routes with mode, agency and counts", async () => {
     const response = await get("/api/routes");
@@ -368,9 +502,9 @@ describe("GET /api/routes/:id", () => {
     expect(body.route.directionCount).toBe(1);
     expect(body.route.stopCount).toBe(37);
     expect(body.patterns).toHaveLength(2);
-    expect(
-      body.patterns.every((pattern) => pattern.directionId === "0"),
-    ).toBe(true);
+    expect(body.patterns.every((pattern) => pattern.directionId === "0")).toBe(
+      true,
+    );
     expect(body.patterns.map((pattern) => pattern.stops.length)).toEqual([
       33, 37,
     ]);
@@ -593,7 +727,13 @@ describe("GET /api/stops/:id/arrivals", () => {
       "/api/stops/1005840/arrivals",
     );
     const body = (await response.json()) as {
-      stop: { id: string; name: string; lat: number; lon: number };
+      stop: {
+        id: string;
+        name: string;
+        lat: number;
+        lon: number;
+        fareSupported: boolean;
+      };
       serverTime: string;
       arrivals: { provenance: string; etaSec: number }[];
       vehicles: unknown[];
@@ -607,6 +747,7 @@ describe("GET /api/stops/:id/arrivals", () => {
       name: stop?.name,
       lat: stop?.lat,
       lon: stop?.lon,
+      fareSupported: false,
     });
     expect(typeof body.stop.lat).toBe("number");
     expect(typeof body.stop.lon).toBe("number");
@@ -617,6 +758,18 @@ describe("GET /api/stops/:id/arrivals", () => {
     expect(body.vehicles).toEqual([]);
     expect(body.attribution).toContain("data.gov.my");
     expect(Number.isNaN(Date.parse(body.serverTime))).toBe(false);
+  });
+
+  test("marks a rail stop as fare-supported", async () => {
+    const response = await appWithArrivals().request(
+      "/api/stops/KG16/arrivals",
+    );
+    const body = (await response.json()) as {
+      stop: { id: string; fareSupported: boolean };
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.stop).toMatchObject({ id: "KG16", fareSupported: true });
   });
 
   test("returns an empty vehicles array when no realtime handler is wired", async () => {
