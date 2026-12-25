@@ -1,11 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { FavouriteButton } from "../components/FavouriteButton.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { StopCard } from "../components/StopCard.tsx";
 import { StopRoutes } from "../components/StopRoutes.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { useDebouncedValue } from "../hooks.ts";
-import { SEARCH_DEBOUNCE_MS, searchQueryOptions } from "../queries.ts";
+import {
+  SEARCH_DEBOUNCE_MS,
+  searchQueryOptions,
+  useRefreshArrivals,
+} from "../queries.ts";
 
 export function Home() {
   const { favourites, isFavourite, toggleFavourite } = useFavourites();
@@ -14,12 +19,11 @@ export function Home() {
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
   const searching = text.trim().length > 0;
   const query = useQuery(searchQueryOptions(debounced));
+  const { refreshing, refresh } = useRefreshArrivals(favourites);
 
   return (
     <main className="screen" id="main">
-      <h1 className="visually-hidden">
-        {searching ? "Search stops" : "Favourite stops"}
-      </h1>
+      {searching && <h1 className="visually-hidden">Search stops</h1>}
       <div className="field search-field">
         <label className="visually-hidden" htmlFor="home-stop-search">
           Search stops
@@ -109,18 +113,31 @@ export function Home() {
           </ul>
         )
       ) : favourites.length === 0 ? (
-        <section className="empty-home">
-          <h2 className="empty-title">No favourite stops yet.</h2>
-          <p className="empty-body">
-            Add the stops you wait at and their next arrivals show here.
-          </p>
-        </section>
+        <>
+          <h1 className="visually-hidden">Favourite stops</h1>
+          <section className="empty-home">
+            <h2 className="empty-title">No favourite stops yet.</h2>
+            <p className="empty-body">
+              Add the stops you wait at and their next arrivals show here.
+            </p>
+          </section>
+        </>
       ) : (
-        <div className="stop-stack">
-          {favourites.map((stopId, index) => (
-            <StopCard key={stopId} stopId={stopId} lead={index === 0} />
-          ))}
-        </div>
+        <>
+          <div className="home-toolbar">
+            <h1 className="home-heading">Favourite stops</h1>
+            <RefreshButton
+              refreshing={refreshing}
+              label="Refresh favourite stops"
+              onClick={() => void refresh()}
+            />
+          </div>
+          <div className="stop-stack">
+            {favourites.map((stopId, index) => (
+              <StopCard key={stopId} stopId={stopId} lead={index === 0} />
+            ))}
+          </div>
+        </>
       )}
     </main>
   );

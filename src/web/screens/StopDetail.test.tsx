@@ -98,6 +98,104 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("StopDetail manual refresh", () => {
+  test("refreshes in the background without hiding existing arrivals", async () => {
+    const initial = arrivalsFor([]);
+    const fresh: ArrivalsResponse = {
+      ...arrivalsFor([]),
+      serverTime: new Date().toISOString(),
+      arrivals: initial.arrivals.map((row) => ({
+        ...row,
+        headsign: "Fresh Sentral",
+      })),
+    };
+    let finishRefresh!: () => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("?refresh=1")) {
+        return new Promise((resolve) => {
+          finishRefresh = () =>
+            resolve({ ok: true, status: 200, json: async () => fresh });
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => initial,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", {
+        name: `Refresh arrivals at ${STOP_NAME}`,
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/stops/${STOP_ID}/arrivals?refresh=1`,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    const busy = screen.getByRole("button", { name: "Refreshing arrivals" });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    expect(busy.querySelectorAll(".refresh-dot")).toHaveLength(3);
+    expect(screen.getByText("KL Sentral")).toBeInTheDocument();
+    expect(screen.getByText("821")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Add STESEN BRT SETIA JAYA/ }),
+    ).toBeEnabled();
+
+    finishRefresh();
+    expect(await screen.findByText("Fresh Sentral")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: `Refresh arrivals at ${STOP_NAME}`,
+      }),
+    ).toBeEnabled();
+  });
+
+  test("keeps old arrivals and shows the stale note when refresh fails", async () => {
+    const initial = arrivalsFor([]);
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("?refresh=1")) {
+        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => initial,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
+    const user = userEvent.setup();
+    renderDetail();
+
+    await screen.findByText(STOP_NAME);
+    await user.click(
+      screen.getByRole("button", {
+        name: `Refresh arrivals at ${STOP_NAME}`,
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Could not refresh; showing last known arrivals.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("KL Sentral")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: `Refresh arrivals at ${STOP_NAME}`,
+      }),
+    ).toBeEnabled();
+  });
+});
+
 describe("StopDetail live bus map", () => {
   test("hides the map section when no vehicles are nearby", async () => {
     installFetch(arrivalsFor([]));

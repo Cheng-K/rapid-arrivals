@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  ARRIVALS_CACHE_NAME,
+  ARRIVALS_REFRESH_TIMEOUT_MS,
+  fetchArrivalsFresh,
+  RefreshTimeoutError,
+} from "./api";
+import type { ArrivalsResponse } from "./types";
+
+const body: ArrivalsResponse = {
+  stop: { id: "KG16", name: "PASAR SENI", lat: 3.14, lon: 101.69 },
+  serverTime: "2026-12-25T10:00:00.000Z",
+  arrivals: [],
+  vehicles: [],
+  attribution: "Data by data.gov.my, CC BY 4.0",
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("fetchArrivalsFresh", () => {
+  test("bypasses the cached URL and updates the arrivals cache", async () => {
+    const put = vi.fn(async () => undefined);
+    const open = vi.fn(async () => ({ put }));
+    vi.stubGlobal("caches", { open });
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchArrivalsFresh(
+      "KG16",
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual(body);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/stops/KG16/arrivals?refresh=1",
+      expect.objectContaining({
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    expect(open).toHaveBeenCalledWith(ARRIVALS_CACHE_NAME);
+    expect(put).toHaveBeenCalledTimes(1);
+    const [key, response] = put.mock.calls[0] as unknown as [string, Response];
+    expect(key).toBe("/api/stops/KG16/arrivals");
+    expect(await response.json()).toEqual(body);
+  });
+
+  test("still returns fresh data when the cache write fails", async () => {
+    vi.stubGlobal("caches", {
+      open: vi.fn(async () => {
+        throw new Error("cache unavailable");
+      }),
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+
+    await expect(fetchArrivalsFresh("KG16")).resolves.toEqual(body);
+  });
+
+  test("aborts and reports a timeout after the refresh budget", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(new Error("aborted"));
+          });
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = fetchArrivalsFresh("KG16");
+    const expectation = expect(pending).rejects.toBeInstanceOf(
+      RefreshTimeoutError,
+    );
+    await vi.advanceTimersByTimeAsync(ARRIVALS_REFRESH_TIMEOUT_MS);
+    await expectation;
+
+    expect(aborted).toBe(true);
+  });
+});
