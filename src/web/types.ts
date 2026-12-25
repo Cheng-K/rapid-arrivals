@@ -32,8 +32,8 @@ export interface Arrival {
   ageSec: number | null;
   vehicleId?: string;
   headwaySec?: number;
-  windowStart?: string;
-  windowEnd?: string;
+  serviceStart?: string;
+  serviceEnd?: string;
 }
 
 export interface Vehicle {

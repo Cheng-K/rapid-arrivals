@@ -499,8 +499,8 @@ describe("realtime routes", () => {
           etaSec: null,
           ageSec: null,
           headwaySec: 360,
-          windowStart: "06:00",
-          windowEnd: "24:00",
+          serviceStart: "06:30",
+          serviceEnd: "00:30 (+1)",
         },
       ],
     });

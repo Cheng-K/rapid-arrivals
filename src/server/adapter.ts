@@ -12,8 +12,8 @@ export interface ArrivalRow {
   ageSec: number | null;
   vehicleId?: string;
   headwaySec?: number;
-  windowStart?: string;
-  windowEnd?: string;
+  serviceStart?: string;
+  serviceEnd?: string;
 }
 
 export interface LivePrediction {

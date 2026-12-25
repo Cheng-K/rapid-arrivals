@@ -40,7 +40,7 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
         </span>
       ) : headway ? (
         <span className="row-window">
-          {row.windowStart}–{row.windowEnd}
+          {row.serviceStart}–{row.serviceEnd}
         </span>
       ) : (
         <span className="countdown" role="timer" aria-live="off">

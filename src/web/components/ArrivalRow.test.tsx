@@ -28,8 +28,8 @@ describe("ArrivalRow", () => {
           provenance: "scheduled_headway",
           etaSec: null,
           headwaySec: 1800,
-          windowStart: "06:00",
-          windowEnd: "19:30",
+          serviceStart: "06:00",
+          serviceEnd: "19:30",
         },
         "EVERY 30 MIN",
       ],
@@ -44,23 +44,23 @@ describe("ArrivalRow", () => {
     }
   });
 
-  test("renders a headway row as a window with no countdown", () => {
+  test("renders a headway row as a service span with no countdown", () => {
     render(
       <ArrivalRow
         row={{
           ...base,
           provenance: "scheduled_headway",
           etaSec: null,
-          headwaySec: 1800,
-          windowStart: "06:00",
-          windowEnd: "19:30",
+          headwaySec: 600,
+          serviceStart: "06:35",
+          serviceEnd: "00:35 (+1)",
         }}
         elapsedSec={0}
       />,
     );
 
-    expect(screen.getByText("06:00–19:30")).toBeInTheDocument();
-    expect(screen.getByText("EVERY 30 MIN")).toBeInTheDocument();
+    expect(screen.getByText("06:35–00:35 (+1)")).toBeInTheDocument();
+    expect(screen.getByText("EVERY 10 MIN")).toBeInTheDocument();
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
   });
 
@@ -122,8 +122,8 @@ describe("ArrivalRow", () => {
           provenance: "scheduled_headway",
           etaSec: null,
           headwaySec: 1800,
-          windowStart: "06:00",
-          windowEnd: "19:30",
+          serviceStart: "06:00",
+          serviceEnd: "19:30",
         }}
         elapsedSec={600}
       />,

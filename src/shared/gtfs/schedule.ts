@@ -13,8 +13,8 @@ export interface ScheduledRow {
   /** null for headway rows: there is no honest minute to show. */
   etaSec: number | null;
   headwaySec?: number;
-  windowStart?: string;
-  windowEnd?: string;
+  serviceStart?: string;
+  serviceEnd?: string;
 }
 
 export interface Schedule {
@@ -66,15 +66,26 @@ export function buildSchedule(tables: Tables): Schedule {
   }
 
   const stopTimes = new Map<string, { tripId: string; arrivalSec: number }[]>();
+  const tripStartSec = new Map<
+    string,
+    { sequence: number; arrivalSec: number }
+  >();
   for (const row of tables["stop_times.txt"] ?? []) {
     if (!row.arrival_time) continue;
 
+    const arrivalSec = parseGtfsTime(row.arrival_time);
     const entries = stopTimes.get(row.stop_id) ?? [];
     entries.push({
       tripId: row.trip_id,
-      arrivalSec: parseGtfsTime(row.arrival_time),
+      arrivalSec,
     });
     stopTimes.set(row.stop_id, entries);
+
+    const sequence = Number(row.stop_sequence);
+    const current = tripStartSec.get(row.trip_id);
+    if (!current || sequence < current.sequence) {
+      tripStartSec.set(row.trip_id, { sequence, arrivalSec });
+    }
   }
 
   const calendars = tables["calendar.txt"] ?? [];
@@ -90,6 +101,7 @@ export function buildSchedule(tables: Tables): Schedule {
       const active = new Set(activeServiceIds);
       const nowSec = secondsSinceMidnight(at);
       const candidates: { eta: number; row: ScheduledRow }[] = [];
+      const spans = new Map<string, { start: number; end: number }>();
 
       for (const stopTime of stopTimes.get(stopId) ?? []) {
         const trip = trips.get(stopTime.tripId);
@@ -108,9 +120,29 @@ export function buildSchedule(tables: Tables): Schedule {
         const windows = frequencies.get(stopTime.tripId);
 
         if (windows?.length) {
+          const tripStart =
+            tripStartSec.get(stopTime.tripId)?.arrivalSec ?? stopTime.arrivalSec;
+          const offsetSec = stopTime.arrivalSec - tripStart;
+          const spanKey = `${trip.routeId}|${trip.directionId}`;
+          for (const window of windows) {
+            const start = window.startSec + offsetSec;
+            const end = window.endSec + offsetSec;
+            const span = spans.get(spanKey);
+            spans.set(
+              spanKey,
+              span
+                ? {
+                    start: Math.min(span.start, start),
+                    end: Math.max(span.end, end),
+                  }
+                : { start, end },
+            );
+          }
+
           const window = windows.find(
             (candidate) =>
-              nowSec >= candidate.startSec && nowSec <= candidate.endSec,
+              nowSec >= candidate.startSec + offsetSec &&
+              nowSec <= candidate.endSec + offsetSec,
           );
           if (!window) continue;
 
@@ -121,8 +153,6 @@ export function buildSchedule(tables: Tables): Schedule {
               provenance: "scheduled_headway",
               etaSec: null,
               headwaySec: window.headwaySecs,
-              windowStart: formatHhmm(window.startSec),
-              windowEnd: formatHhmm(window.endSec),
             },
           });
         } else if (stopTime.arrivalSec >= nowSec) {
@@ -147,7 +177,16 @@ export function buildSchedule(tables: Tables): Schedule {
         if (seen.has(key)) continue;
 
         seen.add(key);
-        rows.push(candidate.row);
+        const span = spans.get(key);
+        rows.push(
+          candidate.row.provenance === "scheduled_headway" && span
+            ? {
+                ...candidate.row,
+                serviceStart: formatServiceTime(span.start),
+                serviceEnd: formatServiceTime(span.end),
+              }
+            : candidate.row,
+        );
         if (rows.length >= limit) break;
       }
 
@@ -170,9 +209,12 @@ function secondsSinceMidnight(at: Date): number {
   return part("hour") * 3600 + part("minute") * 60 + part("second");
 }
 
-function formatHhmm(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
+function formatServiceTime(seconds: number): string {
+  const dayOffset = Math.floor(seconds / 86400);
+  const inDay = seconds % 86400;
+  const hours = Math.floor(inDay / 3600);
+  const minutes = Math.floor((inDay % 3600) / 60);
+  const clock = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  return dayOffset > 0 ? `${clock} (+${dayOffset})` : clock;
 }
