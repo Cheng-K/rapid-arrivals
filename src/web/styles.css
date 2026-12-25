@@ -417,6 +417,17 @@ a {
   inset: -3px -4px;
 }
 
+.route-block-icon {
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  background: transparent;
+}
+
+.route-block-icon::after {
+  inset: -8px;
+}
+
 .headsign {
   grid-area: headsign;
   min-width: 0;
@@ -720,13 +731,22 @@ a {
   color: var(--color-ink-muted);
 }
 
+.rail-line-icon {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+
 .mode-label {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
   flex: none;
   color: var(--color-ink-muted);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
-  line-height: 1;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
 }
 
 .route-badges {
@@ -781,6 +801,10 @@ a {
   text-underline-offset: 3px;
 }
 
+.mode-label + .route-line-name {
+  margin-left: 2px;
+}
+
 .route-line-name {
   min-width: 0;
   color: var(--color-ink);
@@ -788,6 +812,7 @@ a {
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  transform: translateY(1px);
 }
 
 .route-more {
@@ -940,6 +965,14 @@ a {
   flex: none;
   min-width: 2.7rem;
   text-align: center;
+}
+
+.line-row .rail-line-icon {
+  flex: none;
+}
+
+.line-kicker .rail-line-icon {
+  flex: none;
 }
 
 .line-row-text {
@@ -1287,11 +1320,10 @@ a {
 .fare-result-button {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   align-self: flex-start;
-  min-height: 44px;
-  padding: 6px 0;
+  padding: 4px 0 0;
   background: transparent;
   color: inherit;
   border: 0;

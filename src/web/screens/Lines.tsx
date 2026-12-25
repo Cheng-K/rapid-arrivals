@@ -2,8 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
   MODE_LABELS,
+  RailLineIcon,
   RouteBadge,
+  lineAriaLabel,
   lineHref,
+  railLineIconSrc,
 } from "../components/RouteBadge.tsx";
 import { useDebouncedValue } from "../hooks.ts";
 import { SEARCH_DEBOUNCE_MS, routesQueryOptions } from "../queries.ts";
@@ -129,21 +132,33 @@ export function Lines() {
               <span className="line-group-count">{routes.length}</span>
             </h2>
             <ul className="line-list" role="list">
-              {routes.map((route) => (
-                <li key={route.id}>
-                  <a className="line-row" href={lineHref(route.id)}>
-                    <RouteBadge route={route} />
-                    <span className="line-row-text">
-                      <span className="line-row-name">
-                        {route.longName || route.shortName}
+              {routes.map((route) => {
+                const iconSrc = railLineIconSrc(route);
+
+                return (
+                  <li key={route.id}>
+                    <a
+                      className="line-row"
+                      href={lineHref(route.id)}
+                      aria-label={lineAriaLabel(route)}
+                    >
+                      {iconSrc ? (
+                        <RailLineIcon src={iconSrc} size={28} />
+                      ) : (
+                        <RouteBadge route={route} />
+                      )}
+                      <span className="line-row-text">
+                        <span className="line-row-name">
+                          {route.longName || route.shortName}
+                        </span>
+                        <span className="line-row-meta">
+                          {route.stopCount} stops
+                        </span>
                       </span>
-                      <span className="line-row-meta">
-                        {route.stopCount} stops
-                      </span>
-                    </span>
-                  </a>
-                </li>
-              ))}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))

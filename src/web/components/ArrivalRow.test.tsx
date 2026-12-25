@@ -91,6 +91,44 @@ describe("ArrivalRow", () => {
     expect(link).toHaveTextContent("821");
   });
 
+  test("renders a rail line icon instead of the route code chip", () => {
+    render(
+      <ArrivalRow
+        row={{
+          ...base,
+          routeId: "KGL",
+          routeShortName: "KGL",
+          routeColor: "047940",
+          headsign: "From Kwasa Damansara to Kajang",
+        }}
+        elapsedSec={0}
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: "Line KGL" });
+    expect(link).toHaveClass("route-block-icon");
+    expect(link).not.toHaveTextContent("KGL");
+    expect(link).not.toHaveAttribute("style");
+    const icon = link.querySelector('img[src="/icons/rail_icons/KGL.png"]');
+    expect(icon).toHaveAttribute("width", "24");
+    expect(icon).toHaveAttribute("height", "24");
+    expect(icon).toHaveAttribute("alt", "");
+  });
+
+  test("keeps the coloured text block for codes without a rail icon", () => {
+    render(
+      <ArrivalRow
+        row={{ ...base, routeId: "NEW", routeShortName: "NEW" }}
+        elapsedSec={0}
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: "Line NEW" });
+    expect(link).not.toHaveClass("route-block-icon");
+    expect(link).toHaveTextContent("NEW");
+    expect(link.querySelector("img")).toBeNull();
+  });
+
   test("encodes the route id in the line link", () => {
     render(
       <ArrivalRow row={{ ...base, routeId: "U 3030" }} elapsedSec={0} />,

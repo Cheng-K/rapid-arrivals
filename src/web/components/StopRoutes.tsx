@@ -2,9 +2,11 @@ import type { RouteMode, StopRoute } from "../types.ts";
 import {
   MODE_LABELS,
   ModeGlyph,
+  RailLineIcon,
   RouteBadge,
   lineAriaLabel,
   lineHref,
+  railLineIconSrc,
 } from "./RouteBadge.tsx";
 
 const BUS_LIMIT = 4;
@@ -39,7 +41,7 @@ export function StopRoutes({ routes }: { routes: StopRoute[] | undefined }) {
 
           return (
             <div className="route-mode-row" key={mode}>
-              <ModeGlyph mode={mode} />
+              <ModeGlyph mode={mode} size={20} />
               <span className="mode-label">{MODE_LABELS[mode]}</span>
               <span className="route-badges">
                 {visible.map((route) => (
@@ -55,27 +57,47 @@ export function StopRoutes({ routes }: { routes: StopRoute[] | undefined }) {
         const extra = modeRoutes.length - visible.length;
 
         return [
-          ...visible.map((route) => (
-            <a
-              className="route-mode-row route-link"
-              key={route.id}
-              href={lineHref(route.id)}
-              aria-label={lineAriaLabel(route)}
-            >
-              <ModeGlyph mode={mode} />
-              <span className="mode-label">{MODE_LABELS[mode]}</span>
-              {route.shortName !== MODE_LABELS[mode] && (
-                <RouteBadge route={route} />
-              )}
-              {route.longName && (
-                <span className="route-line-name">{route.longName}</span>
-              )}
-            </a>
-          )),
+          ...visible.map((route) => {
+            const iconSrc = railLineIconSrc(route);
+
+            return (
+              <a
+                className="route-mode-row route-link"
+                key={route.id}
+                href={lineHref(route.id)}
+                aria-label={lineAriaLabel(route)}
+              >
+                {iconSrc ? (
+                  <>
+                    <RailLineIcon src={iconSrc} size={24} />
+                    <span className="mode-label">{MODE_LABELS[mode]}</span>
+                    {route.longName && (
+                      <span className="route-line-name">
+                        {route.longName}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <ModeGlyph mode={mode} size={24} />
+                    <span className="mode-label">{MODE_LABELS[mode]}</span>
+                    {route.shortName !== MODE_LABELS[mode] && (
+                      <RouteBadge route={route} />
+                    )}
+                    {route.longName && (
+                      <span className="route-line-name">
+                        {route.longName}
+                      </span>
+                    )}
+                  </>
+                )}
+              </a>
+            );
+          }),
           ...(extra > 0
             ? [
                 <div className="route-mode-row" key={`${mode}-more`}>
-                  <ModeGlyph mode={mode} />
+                  <ModeGlyph mode={mode} size={24} />
                   <span className="mode-label">{MODE_LABELS[mode]}</span>
                   <span className="route-more">+{extra}</span>
                 </div>,

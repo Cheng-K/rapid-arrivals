@@ -655,7 +655,10 @@ describe("search and favourites", () => {
     expect(await screen.findByText("MIHARJA")).toBeInTheDocument();
     expect(screen.getByText("LRT")).toBeInTheDocument();
     expect(screen.getByText("Ampang Line")).toBeInTheDocument();
-    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.queryByText("AGL")).not.toBeInTheDocument();
+    expect(
+      container.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(screen.getByText("BUS")).toBeInTheDocument();
     expect(screen.getByText("151")).toBeInTheDocument();
     expect(screen.getByText("171")).toBeInTheDocument();
@@ -731,7 +734,10 @@ describe("lines list", () => {
     );
     const ampang = screen.getByRole("link", { name: /Ampang Line/ });
     expect(ampang).toHaveAttribute("href", "#/lines/AG");
-    expect(ampang).toHaveTextContent("AGL");
+    expect(ampang).not.toHaveTextContent("AGL");
+    expect(
+      ampang.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(ampang).toHaveTextContent("18 stops");
 
     const bus = screen.getByRole("link", { name: /Route PJ04/ });
@@ -936,7 +942,7 @@ describe("line detail", () => {
       url === "/api/routes/AG" ? fakeResponse(detail) : undefined,
     );
     window.history.replaceState(null, "", "/#/lines/AG");
-    renderApp();
+    const { container } = renderApp();
 
     expect(
       await screen.findByRole("heading", { name: "Ampang Line", level: 1 }),
@@ -946,7 +952,10 @@ describe("line detail", () => {
       "#/lines",
     );
     expect(screen.getByText("LRT")).toBeInTheDocument();
-    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.queryByText("AGL")).not.toBeInTheDocument();
+    expect(
+      container.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(screen.getByText("18 stops")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "From Ampang to Sentul Timur" }),

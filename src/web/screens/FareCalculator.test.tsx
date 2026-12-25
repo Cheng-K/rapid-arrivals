@@ -151,26 +151,33 @@ describe("FareCalculator", () => {
 
     const kjRow = kjResult.closest("li");
     expect(kjRow).not.toBeNull();
-    expect(within(kjRow as HTMLElement).getByText("LRT")).toBeInTheDocument();
-    expect(within(kjRow as HTMLElement).getByText("KJL")).toBeInTheDocument();
+    const kjRowEl = kjRow as HTMLElement;
+    expect(within(kjRowEl).getByText("LRT")).toBeInTheDocument();
+    expect(within(kjRowEl).queryByText("KJL")).not.toBeInTheDocument();
+    expect(within(kjRowEl).getByText("Kelana Jaya Line")).toBeInTheDocument();
     expect(
-      within(kjRow as HTMLElement).getByText("Kelana Jaya Line"),
-    ).toBeInTheDocument();
+      kjRowEl.querySelector('img[src="/icons/rail_icons/KJL.png"]'),
+    ).not.toBeNull();
 
     const mrRow = screen
       .getByRole("button", { name: "KL SENTRAL" })
       .closest("li");
     expect(mrRow).not.toBeNull();
+    const mrRowEl = mrRow as HTMLElement;
+    expect(within(mrRowEl).getByText("MONORAIL")).toBeInTheDocument();
+    expect(within(mrRowEl).queryByText("MRL")).not.toBeInTheDocument();
+    expect(within(mrRowEl).getByText("KL Monorail")).toBeInTheDocument();
     expect(
-      within(mrRow as HTMLElement).getByText("MONORAIL"),
-    ).toBeInTheDocument();
-    expect(within(mrRow as HTMLElement).getByText("MRL")).toBeInTheDocument();
-    expect(
-      within(mrRow as HTMLElement).getByText("KL Monorail"),
-    ).toBeInTheDocument();
+      mrRowEl.querySelector('img[src="/icons/rail_icons/MRL.png"]'),
+    ).not.toBeNull();
 
     await user.click(kjResult);
     expect(fromInput).toHaveValue("KL SENTRAL - REDONE");
+    expect(
+      fromInput
+        .closest(".fare-field")
+        ?.querySelector('img[src="/icons/rail_icons/KJL.png"]'),
+    ).not.toBeNull();
   });
 
   test("auto-fetches once both stops are chosen and shows the fare breakdown", async () => {
