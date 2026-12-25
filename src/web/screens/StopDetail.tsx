@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { FaChevronDown } from "react-icons/fa6";
 import { ArrivalRow } from "../components/ArrivalRow.tsx";
 import { FavouriteButton } from "../components/FavouriteButton.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useFavourites } from "../favourites.tsx";
 import { formatAgo } from "../format.ts";
-import { useArrivals } from "../queries.ts";
+import { useArrivals, useRefreshArrivals } from "../queries.ts";
 
 const VehicleMap = lazy(() =>
   import("../components/VehicleMap.tsx").then((module) => ({
@@ -14,6 +15,7 @@ const VehicleMap = lazy(() =>
 
 export function StopDetail({ stopId }: { stopId: string }) {
   const { query, elapsedSec } = useArrivals(stopId);
+  const { refreshing, refresh } = useRefreshArrivals([stopId]);
   const { isFavourite, toggleFavourite } = useFavourites();
   const [mapStopId, setMapStopId] = useState<string | null>(null);
   const data = query.data;
@@ -63,11 +65,18 @@ export function StopDetail({ stopId }: { stopId: string }) {
               <h1 className="stop-title">{data.stop.name}</h1>
               <span className="card-age">Updated {formatAgo(elapsedSec)}</span>
             </div>
-            <FavouriteButton
-              stopName={data.stop.name}
-              favourite={favourite}
-              onToggle={() => toggleFavourite(stopId)}
-            />
+            <div className="detail-actions">
+              <RefreshButton
+                refreshing={refreshing}
+                label={`Refresh arrivals at ${data.stop.name}`}
+                onClick={() => void refresh()}
+              />
+              <FavouriteButton
+                stopName={data.stop.name}
+                favourite={favourite}
+                onToggle={() => toggleFavourite(stopId)}
+              />
+            </div>
           </header>
 
           {query.isError && (

@@ -227,6 +227,148 @@ afterEach(() => {
   setOnline(true);
 });
 
+describe("manual refresh on Home", () => {
+  test("refreshes every favourite card in the background", async () => {
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
+    const staleTime = new Date(Date.now() - 30 * 60_000).toISOString();
+    const initial = arrivalsFor(125, staleTime);
+    const fresh: ArrivalsResponse = {
+      ...arrivalsFor(600, new Date().toISOString()),
+      arrivals: initial.arrivals.map((row) => ({
+        ...row,
+        headsign: "Fresh Sentral",
+      })),
+    };
+    let finishRefresh!: () => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/health") {
+        return Promise.resolve(fakeResponse({ status: "ok" }));
+      }
+      if (url.endsWith("?refresh=1")) {
+        return new Promise((resolve) => {
+          finishRefresh = () => resolve(fakeResponse(fresh));
+        });
+      }
+      if (url.includes("/arrivals")) return Promise.resolve(fakeResponse(initial));
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Favourite stops" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Updated 30 min ago")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Refresh favourite stops" }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/stops/${STOP_ID}/arrivals?refresh=1`,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    const busy = screen.getByRole("button", { name: "Refreshing arrivals" });
+    expect(busy).toBeDisabled();
+    expect(busy.querySelectorAll(".refresh-dot")).toHaveLength(3);
+    expect(screen.getByText("KL Sentral")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toBeEnabled();
+
+    finishRefresh();
+    expect(await screen.findByText("Fresh Sentral")).toBeInTheDocument();
+    expect(screen.getByText("Updated just now")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Refresh favourite stops" }),
+    ).toBeEnabled();
+  });
+
+  test("keeps a failed favourite's arrivals and notes only that card", async () => {
+    const otherId = "S2";
+    const otherName = "SECOND STOP";
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID, otherId]));
+    const bodyFor = (
+      id: string,
+      name: string,
+      headsign: string,
+    ): ArrivalsResponse => ({
+      stop: { id, name, lat: 3.08, lon: 101.61 },
+      serverTime: new Date(Date.now() - 20 * 60_000).toISOString(),
+      arrivals: [{ ...arrivalsFor().arrivals[0], headsign }],
+      vehicles: [],
+      attribution: "Data by data.gov.my, CC BY 4.0",
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/health") {
+        return Promise.resolve(fakeResponse({ status: "ok" }));
+      }
+      if (url.includes(`/api/stops/${STOP_ID}/arrivals?refresh=1`)) {
+        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+      }
+      if (url.includes(`/api/stops/${otherId}/arrivals?refresh=1`)) {
+        return Promise.resolve(
+          fakeResponse(bodyFor(otherId, otherName, "Fresh Other")),
+        );
+      }
+      if (url === `/api/stops/${STOP_ID}/arrivals`) {
+        return Promise.resolve(
+          fakeResponse(bodyFor(STOP_ID, STOP_NAME, "KL Sentral")),
+        );
+      }
+      if (url === `/api/stops/${otherId}/arrivals`) {
+        return Promise.resolve(
+          fakeResponse(bodyFor(otherId, otherName, "Other Sentral")),
+        );
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(screen.getByText(otherName)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Refresh favourite stops" }),
+    );
+
+    expect(await screen.findByText("Fresh Other")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Could not refresh; showing last known arrivals.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Could not refresh; showing last known arrivals."),
+    ).toHaveLength(1);
+    expect(screen.getByText("KL Sentral")).toBeInTheDocument();
+  });
+
+  test("hides the toolbar with no favourites", async () => {
+    renderApp();
+    expect(
+      await screen.findByText("No favourite stops yet."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Refresh favourite stops" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("hides the toolbar while searching", async () => {
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));
+    installFetch();
+    renderApp();
+    await screen.findByText(STOP_NAME);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("searchbox"), "Stesen");
+    expect(
+      screen.queryByRole("button", { name: "Refresh favourite stops" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("home screen", () => {
   test("shows favourite stops with inline arrivals and attribution", async () => {
     localStorage.setItem(FAVOURITES_KEY, JSON.stringify([STOP_ID]));

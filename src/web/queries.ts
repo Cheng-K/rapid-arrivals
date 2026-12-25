@@ -1,6 +1,15 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import {
+  ARRIVALS_REFRESH_TIMEOUT_MS,
   fetchArrivals,
+  fetchArrivalsFresh,
+  RefreshTimeoutError,
   fetchRouteDetail,
   fetchRoutes,
   fetchStopSearch,
@@ -11,14 +20,67 @@ import type { RouteMode } from "./types.ts";
 export const ARRIVALS_REFETCH_MS = 30_000;
 export const SEARCH_DEBOUNCE_MS = 250;
 
+const forcedRefreshes = new Map<string, { deadline: number }>();
+
 export function arrivalsQueryOptions(stopId: string) {
   return queryOptions({
     queryKey: ["arrivals", stopId],
-    queryFn: ({ signal }) => fetchArrivals(stopId, signal),
+    queryFn: ({ signal }) => {
+      const refresh = forcedRefreshes.get(stopId);
+      if (refresh) {
+        const remainingMs = refresh.deadline - Date.now();
+        if (remainingMs <= 0) return Promise.reject(new RefreshTimeoutError());
+
+        return fetchArrivalsFresh(stopId, signal, remainingMs);
+      }
+
+      return fetchArrivals(stopId, signal);
+    },
     refetchInterval: () =>
       document.visibilityState === "hidden" ? false : ARRIVALS_REFETCH_MS,
     refetchIntervalInBackground: false,
   });
+}
+
+export async function refreshArrivals(
+  queryClient: QueryClient,
+  stopIds: string[],
+): Promise<void> {
+  const deadline = Date.now() + ARRIVALS_REFRESH_TIMEOUT_MS;
+  for (const stopId of stopIds) forcedRefreshes.set(stopId, { deadline });
+
+  try {
+    await Promise.all(
+      stopIds.map((stopId) =>
+        queryClient.refetchQueries({
+          queryKey: ["arrivals", stopId],
+          exact: true,
+        }),
+      ),
+    );
+  } finally {
+    for (const stopId of stopIds) forcedRefreshes.delete(stopId);
+  }
+}
+
+export function useRefreshArrivals(stopIds: string[]) {
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const inFlight = useRef(false);
+
+  const refresh = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setRefreshing(true);
+    try {
+      await refreshArrivals(queryClient, stopIds);
+    } finally {
+      inFlight.current = false;
+      setRefreshing(false);
+    }
+  };
+
+  return { refreshing, refresh };
 }
 
 export function searchQueryOptions(query: string) {
