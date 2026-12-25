@@ -74,7 +74,8 @@ describe("fetchArrivalsFresh", () => {
     await expect(fetchArrivalsFresh("KG16")).resolves.toEqual(body);
   });
 
-  test("aborts and reports a timeout after the refresh budget", async () => {
+  test("keeps waiting through 45 s and times out at 90 s", async () => {
+    expect(ARRIVALS_REFRESH_TIMEOUT_MS).toBe(90_000);
     vi.useFakeTimers();
     let aborted = false;
     const fetchMock = vi.fn(
@@ -89,10 +90,18 @@ describe("fetchArrivalsFresh", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const pending = fetchArrivalsFresh("KG16");
+    let settled = false;
+    void pending.catch(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(aborted).toBe(false);
+    expect(settled).toBe(false);
+
     const expectation = expect(pending).rejects.toBeInstanceOf(
       RefreshTimeoutError,
     );
-    await vi.advanceTimersByTimeAsync(ARRIVALS_REFRESH_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(45_000);
     await expectation;
 
     expect(aborted).toBe(true);

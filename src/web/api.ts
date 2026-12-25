@@ -6,7 +6,7 @@ import type {
   SearchResponse,
 } from "./types.ts";
 
-export const ARRIVALS_REFRESH_TIMEOUT_MS = 45_000;
+export const ARRIVALS_REFRESH_TIMEOUT_MS = 90_000;
 export const ARRIVALS_CACHE_NAME = "arrivals-v2";
 
 export class RefreshTimeoutError extends Error {
