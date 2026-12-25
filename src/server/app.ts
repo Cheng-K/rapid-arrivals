@@ -1,14 +1,17 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
+  isFareStop,
   listRoutes,
   nearestStops,
   parseRouteMode,
   routeDetail,
   routesForStop,
+  searchFareStops,
   searchStops,
 } from "./gtfs-index.ts";
 import type { ArrivalRow } from "./adapter.ts";
+import type { FareService } from "./fares.ts";
 import type { GtfsIndex } from "./gtfs-index.ts";
 import { vehiclesForStop } from "./positions.ts";
 import type { VehiclePosition } from "./poller.ts";
@@ -35,6 +38,7 @@ export interface AppOptions {
   rateLimit?: RateLimiter;
   trustProxy?: boolean;
   staticRoot?: string;
+  fares?: FareService;
 }
 
 export function createApp(
@@ -95,6 +99,42 @@ export function createApp(
     }),
   );
 
+  app.get("/api/fares/stops", (c) => {
+    const query = c.req.query("q");
+    if (!query?.trim()) return c.json({ error: "provide q" }, 400);
+
+    const limit = parseLimit(c.req.query("limit"));
+
+    return c.json({
+      stops: withRoutes(index, searchFareStops(index, query, limit)),
+    });
+  });
+
+  app.get("/api/fares", async (c) => {
+    const from = c.req.query("from")?.trim() ?? "";
+    const to = c.req.query("to")?.trim() ?? "";
+
+    if (!from || !to) {
+      return c.json({ error: "from and to are required" }, 400);
+    }
+    if (!isFareStop(index, from) || !isFareStop(index, to)) {
+      return c.json({ error: "unsupported stop" }, 400);
+    }
+    if (from === to) {
+      return c.json({ error: "from and to must be different" }, 400);
+    }
+    const fareService = options?.fares;
+    if (!fareService) {
+      return c.json({ error: "fare service unavailable" }, 503);
+    }
+
+    try {
+      return c.json({ fares: await fareService.fares(from, to) });
+    } catch {
+      return c.json({ error: "fare service unavailable" }, 502);
+    }
+  });
+
   app.get("/api/stops", (c) => {
     const limit = parseLimit(c.req.query("limit"));
     const query = c.req.query("q");
@@ -136,7 +176,13 @@ export function createApp(
       : [];
 
     return c.json({
-      stop: { id: stop.id, name: stop.name, lat: stop.lat, lon: stop.lon },
+      stop: {
+        id: stop.id,
+        name: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
+        fareSupported: isFareStop(index, stop.id),
+      },
       serverTime: new Date().toISOString(),
       arrivals,
       vehicles,

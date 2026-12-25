@@ -40,9 +40,7 @@ export function StopDetail({ stopId }: { stopId: string }) {
       {!data && query.isError ? (
         <div className="notice">
           <h1 className="notice-title">Could not load arrivals.</h1>
-          <p className="notice-body">
-            Check your connection, then try again.
-          </p>
+          <p className="notice-body">Check your connection, then try again.</p>
           <button
             className="button"
             type="button"
@@ -78,6 +76,15 @@ export function StopDetail({ stopId }: { stopId: string }) {
               />
             </div>
           </header>
+
+          {data.stop.fareSupported === true && (
+            <a
+              className="fare-entry-link"
+              href={`#/fare?from=${encodeURIComponent(data.stop.id)}`}
+            >
+              Check fare from this stop →
+            </a>
+          )}
 
           {query.isError && (
             <p className="stale-note">

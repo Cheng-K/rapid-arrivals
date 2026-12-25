@@ -48,8 +48,26 @@ export interface Vehicle {
   reportedAt: string;
 }
 
+export interface FareBreakdown {
+  adult: string;
+  cash: string;
+  cashless: string;
+  concession: string;
+  fare: string;
+}
+
+export interface FareResponse {
+  fares: FareBreakdown;
+}
+
 export interface ArrivalsResponse {
-  stop: { id: string; name: string; lat: number; lon: number };
+  stop: {
+    id: string;
+    name: string;
+    lat: number;
+    lon: number;
+    fareSupported?: boolean;
+  };
   serverTime: string;
   arrivals: Arrival[];
   vehicles: Vehicle[];
@@ -91,4 +109,5 @@ export type Route =
   | { name: "about" }
   | { name: "stop"; id: string }
   | { name: "lines" }
-  | { name: "line"; id: string };
+  | { name: "line"; id: string }
+  | { name: "fare"; from?: string; to?: string };

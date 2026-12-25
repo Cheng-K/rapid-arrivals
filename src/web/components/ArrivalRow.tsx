@@ -7,6 +7,10 @@ import {
   isLastKnown,
 } from "../format.ts";
 import type { Arrival } from "../types.ts";
+import {
+  RailLineIcon,
+  railLineIconForCode,
+} from "./RouteBadge.tsx";
 
 interface Props {
   row: Arrival;
@@ -19,6 +23,7 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
   const lastKnown = isLastKnown(elapsedSec);
   const remaining = Math.max(0, (row.etaSec ?? 0) - elapsedSec);
   const age = row.ageSec === null ? null : Math.max(0, row.ageSec + elapsedSec);
+  const routeIconSrc = railLineIconForCode(row.routeShortName);
 
   return (
     <article
@@ -26,12 +31,22 @@ export function ArrivalRow({ row, elapsedSec, lead = false }: Props) {
       data-provenance={row.provenance}
     >
       <a
-        className="route-block route-block-link"
+        className={
+          routeIconSrc
+            ? "route-block route-block-link route-block-icon"
+            : "route-block route-block-link"
+        }
         href={`#/lines/${encodeURIComponent(row.routeId)}`}
         aria-label={`Line ${row.routeShortName}`}
-        style={blockColors(row.routeColor, row.routeTextColor)}
+        style={
+          routeIconSrc ? undefined : blockColors(row.routeColor, row.routeTextColor)
+        }
       >
-        {row.routeShortName}
+        {routeIconSrc ? (
+          <RailLineIcon src={routeIconSrc} size={24} />
+        ) : (
+          row.routeShortName
+        )}
       </a>
       <span className="headsign">{row.headsign}</span>
       {lastKnown ? (

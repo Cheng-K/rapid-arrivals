@@ -63,20 +63,24 @@ describe("StopRoutes", () => {
     expect(screen.getByText("+1")).toBeInTheDocument();
   });
 
-  test("renders a rail line with its mode label, code and human name", () => {
-    render(<StopRoutes routes={[railRoute("lrt", "AGL")]} />);
+  test("renders a rail line with its icon, mode label and human name", () => {
+    const { container } = render(
+      <StopRoutes routes={[railRoute("lrt", "AGL")]} />,
+    );
 
     expect(screen.getByText("LRT")).toBeInTheDocument();
-    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.queryByText("AGL")).not.toBeInTheDocument();
     expect(screen.getByText("Ampang Line")).toBeInTheDocument();
-    expect(document.querySelector("svg")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    expect(container.querySelector(".mode-icon")).toBeNull();
+    expect(container.querySelector(".route-badge")).toBeNull();
+    const icon = container.querySelector('img[src="/icons/rail_icons/AGL.png"]');
+    expect(icon).toHaveAttribute("width", "24");
+    expect(icon).toHaveAttribute("height", "24");
+    expect(icon).toHaveAttribute("alt", "");
   });
 
-  test("keeps LRT, MRT and MRL distinct by label", () => {
-    render(
+  test("keeps LRT, MRT and MRL distinct by label and rail icon", () => {
+    const { container } = render(
       <StopRoutes
         routes={[
           railRoute("lrt", "KJL"),
@@ -89,7 +93,32 @@ describe("StopRoutes", () => {
     expect(screen.getByText("LRT")).toBeInTheDocument();
     expect(screen.getByText("MRT")).toBeInTheDocument();
     expect(screen.getByText("MONORAIL")).toBeInTheDocument();
-    expect(screen.getByText("MRL")).toBeInTheDocument();
+    expect(screen.queryByText("MRL")).not.toBeInTheDocument();
+    for (const code of ["KJL", "KGL", "MRL"]) {
+      expect(
+        container.querySelector(`img[src="/icons/rail_icons/${code}.png"]`),
+      ).not.toBeNull();
+    }
+  });
+
+  test("keeps the text chip and mode glyph for a rail line without an icon", () => {
+    const { container } = render(
+      <StopRoutes routes={[railRoute("lrt", "NEW")]} />,
+    );
+
+    expect(screen.getByText("LRT")).toBeInTheDocument();
+    expect(screen.getByText("NEW")).toBeInTheDocument();
+    expect(container.querySelector(".rail-line-icon")).toBeNull();
+    expect(container.querySelector(".route-badge")).not.toBeNull();
+    expect(container.querySelector(".mode-icon svg")).not.toBeNull();
+  });
+
+  test("renders the bus mode glyph at its search-row size", () => {
+    const { container } = render(<StopRoutes routes={[busRoute("151")]} />);
+
+    const icon = container.querySelector(".mode-icon svg");
+    expect(icon).toHaveAttribute("width", "20");
+    expect(icon).toHaveAttribute("height", "20");
   });
 
   test("bus route badges link to the line screen", () => {
@@ -112,18 +141,21 @@ describe("StopRoutes", () => {
     );
   });
 
-  test("rail route rows link to the line screen and keep the badge inside", () => {
+  test("rail route rows link to the line screen and show the line icon", () => {
     render(<StopRoutes routes={[railRoute("lrt", "AGL")]} />);
 
     const link = screen.getByRole("link", {
       name: "LRT AGL · Ampang Line",
     });
     expect(link).toHaveAttribute("href", "#/lines/rail-AGL");
-    expect(link).toHaveTextContent("AGL");
+    expect(link).not.toHaveTextContent("AGL");
     expect(link).toHaveTextContent("Ampang Line");
+    expect(
+      link.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
   });
 
-  test("rail rows link to the line screen even when the badge is hidden", () => {
+  test("rail rows link to the line screen and show the BRT icon", () => {
     const brtRoute: StopRoute = {
       id: "BRT1",
       shortName: "BRT",
@@ -140,24 +172,31 @@ describe("StopRoutes", () => {
     expect(link).toHaveAttribute("href", "#/lines/BRT1");
     expect(link).toHaveTextContent("BRT Sunway Line");
     expect(container.querySelector(".route-badge")).toBeNull();
+    expect(
+      container.querySelector('img[src="/icons/rail_icons/BRT.png"]'),
+    ).not.toBeNull();
   });
 
-  test("maps each mode to its Font Awesome 6 glyph", () => {
+  test("maps each mode to its Font Awesome 6 glyph when no line icon applies", () => {
     expect(renderedModeIconPath(busRoute("151"))).toBe(iconPath(FaBus));
 
     const brtRoute: StopRoute = {
       ...railRoute("brt", "BRT"),
       longName: "BRT Line",
     };
-    expect(renderedModeIconPath(brtRoute)).toBe(iconPath(FaBus));
-    expect(renderedModeIconPath(railRoute("lrt", "KJL"))).toBe(
+    expect(renderedModeIconPath(brtRoute)).toBeUndefined();
+    expect(renderedModeIconPath(railRoute("lrt", "KJL"))).toBeUndefined();
+    expect(renderedModeIconPath(railRoute("mrt", "KGL"))).toBeUndefined();
+    expect(renderedModeIconPath(railRoute("mrl", "MRL"))).toBeUndefined();
+    expect(renderedModeIconPath(railRoute("lrt", "NEW"))).toBe(
       iconPath(FaTrain),
     );
-    expect(renderedModeIconPath(railRoute("mrt", "KGL"))).toBe(
+    expect(renderedModeIconPath(railRoute("mrt", "NEW"))).toBe(
       iconPath(FaTrainSubway),
     );
-    expect(renderedModeIconPath(railRoute("mrl", "MRL"))).toBe(
+    expect(renderedModeIconPath(railRoute("mrl", "NEW"))).toBe(
       iconPath(FaTrainTram),
     );
+    expect(renderedModeIconPath(railRoute("brt", "NEW"))).toBe(iconPath(FaBus));
   });
 });

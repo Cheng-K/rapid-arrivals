@@ -153,8 +153,7 @@ function buildPatterns(
     if (!trip) continue;
 
     rows.sort(
-      (left, right) =>
-        Number(left.stop_sequence) - Number(right.stop_sequence),
+      (left, right) => Number(left.stop_sequence) - Number(right.stop_sequence),
     );
     const stopIds = rows.map((row) => row.stop_id);
     const stopKey = stopIds.join(",");
@@ -206,9 +205,7 @@ function toRoutePattern(
   return {
     directionId: draft.directionId,
     headsign:
-      mostFrequent(draft.headsigns) ||
-      stopById.get(lastStopId)?.name ||
-      "",
+      mostFrequent(draft.headsigns) || stopById.get(lastStopId)?.name || "",
     loop:
       draft.stopIds.length > 1 &&
       draft.stopIds[0] === draft.stopIds[draft.stopIds.length - 1],
@@ -301,7 +298,8 @@ function routeListItem(index: GtfsIndex, route: RouteSummary): RouteListItem {
   return {
     ...route,
     agencyId: index.agencyIdByRoute.get(route.id) ?? "",
-    directionCount: new Set(patterns.map((pattern) => pattern.directionId)).size,
+    directionCount: new Set(patterns.map((pattern) => pattern.directionId))
+      .size,
     stopCount: patterns.reduce(
       (longest, pattern) => Math.max(longest, pattern.stops.length),
       0,
@@ -319,6 +317,14 @@ function compareRoutes(left: RouteSummary, right: RouteSummary): number {
   );
 }
 
+export function isFareStop(index: GtfsIndex, stopId: string): boolean {
+  return (index.routeIdsByStop.get(stopId) ?? []).some((routeId) => {
+    const route = index.routeById.get(routeId);
+
+    return route !== undefined && RAIL_MODES.has(route.mode);
+  });
+}
+
 export function searchStops(
   index: GtfsIndex,
   query: string,
@@ -327,14 +333,29 @@ export function searchStops(
   const needle = query.trim().toLowerCase();
 
   return index.stops
-    .filter(
-      (stop) =>
-        stop.name.toLowerCase().includes(needle) ||
-        stop.code.toLowerCase().includes(needle) ||
-        stop.desc.toLowerCase().includes(needle) ||
-        stop.id.includes(needle),
-    )
+    .filter((stop) => matchesStop(stop, needle))
     .slice(0, limit);
+}
+
+export function searchFareStops(
+  index: GtfsIndex,
+  query: string,
+  limit: number,
+): Stop[] {
+  const needle = query.trim().toLowerCase();
+
+  return index.stops
+    .filter((stop) => isFareStop(index, stop.id) && matchesStop(stop, needle))
+    .slice(0, limit);
+}
+
+function matchesStop(stop: Stop, needle: string): boolean {
+  return (
+    stop.name.toLowerCase().includes(needle) ||
+    stop.code.toLowerCase().includes(needle) ||
+    stop.desc.toLowerCase().includes(needle) ||
+    stop.id.toLowerCase().includes(needle)
+  );
 }
 
 export function nearestStops(

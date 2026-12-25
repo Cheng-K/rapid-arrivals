@@ -1,12 +1,13 @@
 import type {
   ArrivalsResponse,
+  FareResponse,
   RouteDetailResponse,
   RouteMode,
   RoutesResponse,
   SearchResponse,
 } from "./types.ts";
 
-export const ARRIVALS_REFRESH_TIMEOUT_MS = 45_000;
+export const ARRIVALS_REFRESH_TIMEOUT_MS = 90_000;
 export const ARRIVALS_CACHE_NAME = "arrivals-v2";
 
 export class RefreshTimeoutError extends Error {
@@ -56,7 +57,8 @@ export async function fetchArrivalsFresh(
       cache: "no-store",
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`${canonical} -> HTTP ${response.status}`);
+    if (!response.ok)
+      throw new Error(`${canonical} -> HTTP ${response.status}`);
 
     const data = (await response.json()) as ArrivalsResponse;
     await updateArrivalsCache(canonical, data);
@@ -115,4 +117,22 @@ export function fetchRouteDetail(
   signal?: AbortSignal,
 ): Promise<RouteDetailResponse> {
   return getJson(`/api/routes/${encodeURIComponent(id)}`, signal);
+}
+
+export function fetchFare(
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<FareResponse> {
+  return getJson(
+    `/api/fares?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    signal,
+  );
+}
+
+export function fetchFareStops(
+  query: string,
+  signal?: AbortSignal,
+): Promise<SearchResponse> {
+  return getJson(`/api/fares/stops?q=${encodeURIComponent(query)}`, signal);
 }

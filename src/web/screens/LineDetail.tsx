@@ -3,7 +3,9 @@ import { useState } from "react";
 import {
   MODE_LABELS,
   ModeGlyph,
+  RailLineIcon,
   RouteBadge,
+  railLineIconSrc,
 } from "../components/RouteBadge.tsx";
 import { routeDetailQueryOptions } from "../queries.ts";
 import type { LinePattern } from "../types.ts";
@@ -42,6 +44,7 @@ export function LineDetail({ lineId }: { lineId: string }) {
   const query = useQuery(routeDetailQueryOptions(lineId));
   const [selectedIndex, setSelectedIndex] = useState(0);
   const data = query.data;
+  const lineIconSrc = data ? railLineIconSrc(data.route) : undefined;
   const patterns = data?.patterns ?? [];
   const activeIndex = selectedIndex < patterns.length ? selectedIndex : 0;
   const selectedPattern = patterns[activeIndex];
@@ -78,9 +81,22 @@ export function LineDetail({ lineId }: { lineId: string }) {
         <>
           <header className="line-header">
             <div className="line-kicker">
-              <ModeGlyph mode={data.route.mode} />
-              <span className="mode-label">{MODE_LABELS[data.route.mode]}</span>
-              <RouteBadge route={data.route} />
+              {lineIconSrc ? (
+                <>
+                  <RailLineIcon src={lineIconSrc} size={28} />
+                  <span className="mode-label">
+                    {MODE_LABELS[data.route.mode]}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ModeGlyph mode={data.route.mode} size={28} />
+                  <span className="mode-label">
+                    {MODE_LABELS[data.route.mode]}
+                  </span>
+                  <RouteBadge route={data.route} />
+                </>
+              )}
             </div>
             <h1 className="line-title">
               {data.route.longName || data.route.shortName}

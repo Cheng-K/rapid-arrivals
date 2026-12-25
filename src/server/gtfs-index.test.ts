@@ -7,8 +7,10 @@ import { readZipEntries } from "../shared/gtfs/zip";
 import {
   buildIndex,
   distanceMetres,
+  isFareStop,
   listRoutes,
   routeDetail,
+  searchFareStops,
   type GtfsIndex,
 } from "./gtfs-index";
 
@@ -99,9 +101,9 @@ describe("route pattern derivation", () => {
     const patterns = index.patternsByRoute.get("P0040");
 
     expect(patterns).toHaveLength(2);
-    expect(
-      patterns?.every((pattern) => pattern.directionId === "0"),
-    ).toBe(true);
+    expect(patterns?.every((pattern) => pattern.directionId === "0")).toBe(
+      true,
+    );
     expect(
       patterns?.map((pattern) => pattern.stops.length).sort((a, b) => a - b),
     ).toEqual([33, 37]);
@@ -397,9 +399,9 @@ describe("route listing and detail", () => {
 
     expect(detail?.patterns).toHaveLength(1);
     expect(detail?.patterns[0]?.stops).toHaveLength(87);
-    expect(
-      detail?.patterns[0]?.stops.every((stop) => stop.id.length > 0),
-    ).toBe(true);
+    expect(detail?.patterns[0]?.stops.every((stop) => stop.id.length > 0)).toBe(
+      true,
+    );
   });
 
   test("carries route agency and count metadata on each list item", () => {
@@ -436,22 +438,18 @@ describe("route listing and detail", () => {
   });
 
   test("filters routes by mode and excludes other modes", () => {
-    expect(listRoutes(index, { mode: "lrt" }).map((route) => route.id)).toEqual([
-      "AG",
-      "KJ",
-      "SA",
-      "PH",
-    ]);
-    expect(listRoutes(index, { mode: "mrt" }).map((route) => route.id)).toEqual([
-      "KGL",
-      "PYL",
-    ]);
-    expect(listRoutes(index, { mode: "mrl" }).map((route) => route.id)).toEqual([
-      "MR",
-    ]);
-    expect(listRoutes(index, { mode: "brt" }).map((route) => route.id)).toEqual([
-      "BRT",
-    ]);
+    expect(listRoutes(index, { mode: "lrt" }).map((route) => route.id)).toEqual(
+      ["AG", "KJ", "SA", "PH"],
+    );
+    expect(listRoutes(index, { mode: "mrt" }).map((route) => route.id)).toEqual(
+      ["KGL", "PYL"],
+    );
+    expect(listRoutes(index, { mode: "mrl" }).map((route) => route.id)).toEqual(
+      ["MR"],
+    );
+    expect(listRoutes(index, { mode: "brt" }).map((route) => route.id)).toEqual(
+      ["BRT"],
+    );
     const bus = listRoutes(index, { mode: "bus" });
     expect(bus).toHaveLength(230);
     expect(bus.every((route) => route.mode === "bus")).toBe(true);
@@ -480,6 +478,46 @@ describe("route listing and detail", () => {
   });
 });
 
+describe("fare-supported stops", () => {
+  test("treats rail stops as fare-supported and bus stops as not", () => {
+    expect(isFareStop(index, "BRT1")).toBe(true);
+    expect(isFareStop(index, "KG16")).toBe(true);
+    expect(isFareStop(index, "AG1")).toBe(true);
+    expect(isFareStop(index, "1005840")).toBe(false);
+    expect(isFareStop(index, "1005834")).toBe(false);
+    expect(isFareStop(index, "does-not-exist")).toBe(false);
+  });
+
+  test("filters before slicing so bus matches cannot crowd out rail stops", () => {
+    expect(
+      searchFareStops(index, "setia jaya", 1).map((stop) => stop.id),
+    ).toEqual(["BRT1"]);
+  });
+
+  test("excludes the bus BRT duplicates from fare-stop search", () => {
+    expect(searchFareStops(index, "1005840", 10)).toEqual([]);
+    expect(
+      searchFareStops(index, "setia jaya", 10).map((stop) => stop.id),
+    ).not.toContain("1005840");
+  });
+
+  test("matches fare stops by id and name case-insensitively", () => {
+    expect(searchFareStops(index, "kg16", 10).map((stop) => stop.id)).toEqual([
+      "KG16",
+    ]);
+    expect(
+      searchFareStops(index, "pasar seni", 10).map((stop) => stop.id),
+    ).toContain("KG16");
+  });
+
+  test("returns all 187 fare-supported stops for an empty query", () => {
+    const stops = searchFareStops(index, "", 1000);
+
+    expect(stops).toHaveLength(187);
+    expect(stops.every((stop) => isFareStop(index, stop.id))).toBe(true);
+  });
+});
+
 describe("buildIndex", () => {
   test("keeps the trip to static route mapping, including mrtfeeder", () => {
     expect(index.routeIdByTrip.get("261030030200S8")).toBe("30000094");
@@ -490,9 +528,7 @@ describe("buildIndex", () => {
 
 describe("distanceMetres", () => {
   test("computes great-circle metres between two points", () => {
-    expect(
-      distanceMetres(3.082856, 101.612238, 3.082856, 101.612238),
-    ).toBe(0);
+    expect(distanceMetres(3.082856, 101.612238, 3.082856, 101.612238)).toBe(0);
     expect(
       distanceMetres(3.082856, 101.612238, 3.092856, 101.612238),
     ).toBeCloseTo(1111.95, 0);

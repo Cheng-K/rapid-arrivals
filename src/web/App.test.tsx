@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -168,9 +168,7 @@ function stopLinks() {
     .filter((link) => link.getAttribute("href")?.startsWith("#/stop/"));
 }
 
-function installRoutesFetch(
-  handler: (url: string) => Response | undefined,
-) {
+function installRoutesFetch(handler: (url: string) => Response | undefined) {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
 
@@ -250,7 +248,8 @@ describe("manual refresh on Home", () => {
           finishRefresh = () => resolve(fakeResponse(fresh));
         });
       }
-      if (url.includes("/arrivals")) return Promise.resolve(fakeResponse(initial));
+      if (url.includes("/arrivals"))
+        return Promise.resolve(fakeResponse(initial));
       throw new Error(`unexpected fetch ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
@@ -305,7 +304,11 @@ describe("manual refresh on Home", () => {
         return Promise.resolve(fakeResponse({ status: "ok" }));
       }
       if (url.includes(`/api/stops/${STOP_ID}/arrivals?refresh=1`)) {
-        return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          json: async () => ({}),
+        });
       }
       if (url.includes(`/api/stops/${otherId}/arrivals?refresh=1`)) {
         return Promise.resolve(
@@ -411,7 +414,9 @@ describe("home screen", () => {
 
     expect(screen.queryByText(STOP_NAME)).not.toBeInTheDocument();
     expect(screen.getByText("No favourite stops yet.")).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? "[]")).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(FAVOURITES_KEY) ?? "[]")).toEqual(
+      [],
+    );
   });
 
   test("an arrivals failure names the problem and recovers on Retry", async () => {
@@ -457,13 +462,13 @@ describe("search and favourites", () => {
     ).not.toBeInTheDocument();
   });
 
-  test("the header links to the lines screen", () => {
+  test("the header no longer carries the lines link", () => {
     renderApp();
 
-    expect(screen.getByRole("link", { name: "Lines" })).toHaveAttribute(
-      "href",
-      "#/lines",
-    );
+    const banner = screen.getByRole("banner");
+    expect(
+      within(banner).queryByRole("link", { name: "Lines" }),
+    ).not.toBeInTheDocument();
   });
 
   test("adding a search result to favourites from home search survives reload", async () => {
@@ -650,7 +655,10 @@ describe("search and favourites", () => {
     expect(await screen.findByText("MIHARJA")).toBeInTheDocument();
     expect(screen.getByText("LRT")).toBeInTheDocument();
     expect(screen.getByText("Ampang Line")).toBeInTheDocument();
-    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.queryByText("AGL")).not.toBeInTheDocument();
+    expect(
+      container.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(screen.getByText("BUS")).toBeInTheDocument();
     expect(screen.getByText("151")).toBeInTheDocument();
     expect(screen.getByText("171")).toBeInTheDocument();
@@ -704,9 +712,7 @@ describe("search and favourites", () => {
 describe("lines list", () => {
   test("renders lines grouped by mode with rail first and stop counts", async () => {
     installRoutesFetch((url) =>
-      url === "/api/routes"
-        ? fakeResponse({ routes: lineRoutes })
-        : undefined,
+      url === "/api/routes" ? fakeResponse({ routes: lineRoutes }) : undefined,
     );
     window.history.replaceState(null, "", "/#/lines");
     renderApp();
@@ -728,7 +734,10 @@ describe("lines list", () => {
     );
     const ampang = screen.getByRole("link", { name: /Ampang Line/ });
     expect(ampang).toHaveAttribute("href", "#/lines/AG");
-    expect(ampang).toHaveTextContent("AGL");
+    expect(ampang).not.toHaveTextContent("AGL");
+    expect(
+      ampang.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(ampang).toHaveTextContent("18 stops");
 
     const bus = screen.getByRole("link", { name: /Route PJ04/ });
@@ -831,9 +840,7 @@ describe("lines list", () => {
     await user.type(screen.getByLabelText("Search lines"), "ampang");
 
     await waitFor(() => {
-      expect(fetchedUrls(fetchMock)).toContain(
-        "/api/routes?q=ampang&mode=lrt",
-      );
+      expect(fetchedUrls(fetchMock)).toContain("/api/routes?q=ampang&mode=lrt");
     });
   });
 
@@ -904,9 +911,7 @@ describe("lines list", () => {
 
   test("keeps the offline notice strip off the lines screen", () => {
     installRoutesFetch((url) =>
-      url === "/api/routes"
-        ? fakeResponse({ routes: lineRoutes })
-        : undefined,
+      url === "/api/routes" ? fakeResponse({ routes: lineRoutes }) : undefined,
     );
     window.history.replaceState(null, "", "/#/lines");
     setOnline(false);
@@ -937,7 +942,7 @@ describe("line detail", () => {
       url === "/api/routes/AG" ? fakeResponse(detail) : undefined,
     );
     window.history.replaceState(null, "", "/#/lines/AG");
-    renderApp();
+    const { container } = renderApp();
 
     expect(
       await screen.findByRole("heading", { name: "Ampang Line", level: 1 }),
@@ -947,7 +952,10 @@ describe("line detail", () => {
       "#/lines",
     );
     expect(screen.getByText("LRT")).toBeInTheDocument();
-    expect(screen.getByText("AGL")).toBeInTheDocument();
+    expect(screen.queryByText("AGL")).not.toBeInTheDocument();
+    expect(
+      container.querySelector('img[src="/icons/rail_icons/AGL.png"]'),
+    ).not.toBeNull();
     expect(screen.getByText("18 stops")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "From Ampang to Sentul Timur" }),
@@ -1035,10 +1043,7 @@ describe("line detail", () => {
           directionId: "0",
           headsign: "Toward City",
           loop: false,
-          stops: [
-            lineStop("S1", "ALPHA", 1),
-            lineStop("S2", "BETA", 2),
-          ],
+          stops: [lineStop("S1", "ALPHA", 1), lineStop("S2", "BETA", 2)],
         },
         {
           directionId: "0",
@@ -1084,19 +1089,13 @@ describe("line detail", () => {
           directionId: "0",
           headsign: "Toward City",
           loop: true,
-          stops: [
-            lineStop("S1", "ALPHA", 1),
-            lineStop("S2", "BETA", 2),
-          ],
+          stops: [lineStop("S1", "ALPHA", 1), lineStop("S2", "BETA", 2)],
         },
         {
           directionId: "0",
           headsign: "Toward City",
           loop: true,
-          stops: [
-            lineStop("S1", "ALPHA", 1),
-            lineStop("S3", "GAMMA", 2),
-          ],
+          stops: [lineStop("S1", "ALPHA", 1), lineStop("S3", "GAMMA", 2)],
         },
       ],
     };
@@ -1215,9 +1214,7 @@ describe("line detail", () => {
     const user = userEvent.setup();
     renderApp();
 
-    expect(
-      await screen.findByText("Could not load line."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Could not load line.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /All lines/ })).toHaveAttribute(
       "href",
       "#/lines",
@@ -1269,6 +1266,100 @@ describe("offline and last known", () => {
     expect(screen.getByText("Last known 12 min ago")).toBeInTheDocument();
     expect(screen.getByText("Updated 12 min ago")).toBeInTheDocument();
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  });
+});
+
+describe("bottom navigation", () => {
+  function navLinks() {
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+
+    return {
+      home: within(nav).getByRole("link", { name: "Home" }),
+      lines: within(nav).getByRole("link", { name: "Lines" }),
+      fare: within(nav).getByRole("link", { name: "Fare" }),
+    };
+  }
+
+  test("shows Home, Lines and Fare tabs with icons and labels on every screen", () => {
+    const first = renderApp();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const links = within(nav).getAllByRole("link");
+
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Home",
+      "Lines",
+      "Fare",
+    ]);
+    expect(navLinks().home).toHaveAttribute("href", "#/");
+    expect(navLinks().lines).toHaveAttribute("href", "#/lines");
+    expect(navLinks().fare).toHaveAttribute("href", "#/fare");
+    for (const link of links) {
+      expect(link.querySelector("svg")).not.toBeNull();
+    }
+    first.unmount();
+
+    window.history.replaceState(null, "", "/#/about");
+    renderApp();
+    expect(
+      screen.getByRole("navigation", { name: "Primary" }),
+    ).toBeInTheDocument();
+  });
+
+  test("marks Home active on home and stop detail", async () => {
+    const first = renderApp();
+    expect(navLinks().home).toHaveAttribute("aria-current", "page");
+    expect(navLinks().lines).not.toHaveAttribute("aria-current");
+    expect(navLinks().fare).not.toHaveAttribute("aria-current");
+    first.unmount();
+
+    installFetch();
+    window.history.replaceState(null, "", `/#/stop/${STOP_ID}`);
+    renderApp();
+    expect(await screen.findByText(STOP_NAME)).toBeInTheDocument();
+    expect(navLinks().home).toHaveAttribute("aria-current", "page");
+    expect(navLinks().lines).not.toHaveAttribute("aria-current");
+    expect(navLinks().fare).not.toHaveAttribute("aria-current");
+  });
+
+  test("marks Lines active on the lines list and line detail", async () => {
+    installRoutesFetch((url) => {
+      if (url === "/api/routes") return fakeResponse({ routes: lineRoutes });
+      if (url === "/api/routes/AG") {
+        return fakeResponse({ route: lineRoutes[4], patterns: [] });
+      }
+
+      return undefined;
+    });
+    window.history.replaceState(null, "", "/#/lines");
+    const first = renderApp();
+    await screen.findByRole("heading", { name: "Lines" });
+    expect(navLinks().lines).toHaveAttribute("aria-current", "page");
+    expect(navLinks().home).not.toHaveAttribute("aria-current");
+    expect(navLinks().fare).not.toHaveAttribute("aria-current");
+    first.unmount();
+
+    window.history.replaceState(null, "", "/#/lines/AG");
+    renderApp();
+    expect(
+      await screen.findByRole("heading", { name: "Ampang Line", level: 1 }),
+    ).toBeInTheDocument();
+    expect(navLinks().lines).toHaveAttribute("aria-current", "page");
+    expect(navLinks().home).not.toHaveAttribute("aria-current");
+  });
+
+  test("marks Fare active on the fare screen and nothing active on about", () => {
+    window.history.replaceState(null, "", "/#/fare");
+    const first = renderApp();
+    expect(navLinks().fare).toHaveAttribute("aria-current", "page");
+    expect(navLinks().home).not.toHaveAttribute("aria-current");
+    expect(navLinks().lines).not.toHaveAttribute("aria-current");
+    first.unmount();
+
+    window.history.replaceState(null, "", "/#/about");
+    renderApp();
+    for (const link of Object.values(navLinks())) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
   });
 });
 

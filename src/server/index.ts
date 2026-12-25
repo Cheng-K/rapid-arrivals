@@ -9,6 +9,7 @@ import { fetchUpstreamBytes, realtimeUrl } from "../shared/upstream.ts";
 import { arrivalsForStop } from "./adapter.ts";
 import { createApp } from "./app.ts";
 import { livePathEnabled } from "./config.ts";
+import { createFareService } from "./fares.ts";
 import { buildIndex } from "./gtfs-index.ts";
 import { createPollLoop } from "./lifecycle.ts";
 import { createLogger } from "./log.ts";
@@ -68,6 +69,7 @@ const transitclock =
     : undefined;
 
 const index = buildIndex(tables);
+const fares = createFareService();
 const port = Number(process.env.PORT ?? 3000);
 const server = serve({
   fetch: createApp(
@@ -95,6 +97,7 @@ const server = serve({
       rateLimit: createRateLimiter(),
       trustProxy: process.env.TRUST_PROXY === "1",
       staticRoot: "./dist",
+      fares,
     },
   ).fetch,
   port,
