@@ -100,6 +100,22 @@ export function fetchStopSearch(
   return getJson(`/api/stops?q=${encodeURIComponent(query)}`, signal);
 }
 
+export function fetchNearStops(
+  lat: number,
+  lon: number,
+  kind: "rail" | "bus",
+  signal?: AbortSignal,
+): Promise<SearchResponse> {
+  const search = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+    kind,
+    limit: "1",
+  });
+
+  return getJson(`/api/stops?${search}`, signal);
+}
+
 export function fetchRoutes(
   params: { q?: string; mode?: RouteMode } = {},
   signal?: AbortSignal,

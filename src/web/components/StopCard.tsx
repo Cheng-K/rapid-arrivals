@@ -1,5 +1,5 @@
 import { useFavourites } from "../favourites.tsx";
-import { formatAgo } from "../format.ts";
+import { formatAgo, formatDistance } from "../format.ts";
 import { useArrivals } from "../queries.ts";
 import { ArrivalRow } from "./ArrivalRow.tsx";
 import { FavouriteButton } from "./FavouriteButton.tsx";
@@ -7,9 +7,10 @@ import { FavouriteButton } from "./FavouriteButton.tsx";
 interface Props {
   stopId: string;
   lead?: boolean;
+  distanceM?: number;
 }
 
-export function StopCard({ stopId, lead = false }: Props) {
+export function StopCard({ stopId, lead = false, distanceM }: Props) {
   const { query, elapsedSec } = useArrivals(stopId);
   const { isFavourite, toggleFavourite } = useFavourites();
   const data = query.data;
@@ -53,6 +54,11 @@ export function StopCard({ stopId, lead = false }: Props) {
             </a>
           </h2>
           <span className="card-age">Updated {formatAgo(elapsedSec)}</span>
+          {distanceM !== undefined && (
+            <span className="card-distance">
+              {formatDistance(distanceM)} away
+            </span>
+          )}
         </div>
         <FavouriteButton
           stopName={data.stop.name}

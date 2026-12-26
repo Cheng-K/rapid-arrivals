@@ -12,6 +12,7 @@ import {
   RefreshTimeoutError,
   fetchFare,
   fetchFareStops,
+  fetchNearStops,
   fetchRouteDetail,
   fetchRoutes,
   fetchStopSearch,
@@ -90,6 +91,18 @@ export function searchQueryOptions(query: string) {
     queryKey: ["stops", "search", query],
     queryFn: ({ signal }) => fetchStopSearch(query, signal),
     enabled: query.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function nearStopsQueryOptions(
+  lat: number,
+  lon: number,
+  kind: "rail" | "bus",
+) {
+  return queryOptions({
+    queryKey: ["stops", "near", lat, lon, kind],
+    queryFn: ({ signal }) => fetchNearStops(lat, lon, kind, signal),
     staleTime: 5 * 60_000,
   });
 }

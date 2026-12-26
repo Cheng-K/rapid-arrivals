@@ -4,6 +4,7 @@ import {
   formatAge,
   formatAgo,
   formatCountdown,
+  formatDistance,
   formatHeaderDate,
   formatHeadway,
   formatRm,
@@ -43,6 +44,16 @@ describe("formatAgo", () => {
     expect(formatAgo(3)).toBe("just now");
     expect(formatAgo(12)).toBe("12 s ago");
     expect(formatAgo(125)).toBe("2 min ago");
+  });
+});
+
+describe("formatDistance", () => {
+  test("shows integer metres below a kilometre and one decimal above", () => {
+    expect(formatDistance(0)).toBe("0 m");
+    expect(formatDistance(350)).toBe("350 m");
+    expect(formatDistance(999)).toBe("999 m");
+    expect(formatDistance(1000)).toBe("1.0 km");
+    expect(formatDistance(1234)).toBe("1.2 km");
   });
 });
 

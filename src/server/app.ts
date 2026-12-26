@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
-  isFareStop,
+  isRailStop,
   listRoutes,
   nearestStops,
   parseRouteMode,
@@ -117,7 +117,7 @@ export function createApp(
     if (!from || !to) {
       return c.json({ error: "from and to are required" }, 400);
     }
-    if (!isFareStop(index, from) || !isFareStop(index, to)) {
+    if (!isRailStop(index, from) || !isRailStop(index, to)) {
       return c.json({ error: "unsupported stop" }, 400);
     }
     if (from === to) {
@@ -140,6 +140,7 @@ export function createApp(
     const query = c.req.query("q");
     const lat = c.req.query("lat");
     const lon = c.req.query("lon");
+    const kind = c.req.query("kind");
 
     if (lat !== undefined && lon !== undefined) {
       const latitude = Number(lat);
@@ -148,13 +149,20 @@ export function createApp(
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         return c.json({ error: "lat and lon must be numbers" }, 400);
       }
+      if (kind !== undefined && kind !== "rail" && kind !== "bus") {
+        return c.json({ error: "unknown kind" }, 400);
+      }
 
       return c.json({
         stops: withRoutes(
           index,
-          nearestStops(index, latitude, longitude, limit),
+          nearestStops(index, latitude, longitude, limit, kind),
         ),
       });
+    }
+
+    if (kind !== undefined) {
+      return c.json({ error: "kind requires lat and lon" }, 400);
     }
 
     if (!query) {
@@ -181,7 +189,7 @@ export function createApp(
         name: stop.name,
         lat: stop.lat,
         lon: stop.lon,
-        fareSupported: isFareStop(index, stop.id),
+        fareSupported: isRailStop(index, stop.id),
       },
       serverTime: new Date().toISOString(),
       arrivals,
