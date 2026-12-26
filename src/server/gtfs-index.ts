@@ -317,13 +317,14 @@ function compareRoutes(left: RouteSummary, right: RouteSummary): number {
   );
 }
 
-export function isFareStop(index: GtfsIndex, stopId: string): boolean {
+export function isRailStop(index: GtfsIndex, stopId: string): boolean {
   return (index.routeIdsByStop.get(stopId) ?? []).some((routeId) => {
     const route = index.routeById.get(routeId);
 
     return route !== undefined && RAIL_MODES.has(route.mode);
   });
 }
+
 
 export function searchStops(
   index: GtfsIndex,
@@ -345,7 +346,7 @@ export function searchFareStops(
   const needle = query.trim().toLowerCase();
 
   return index.stops
-    .filter((stop) => isFareStop(index, stop.id) && matchesStop(stop, needle))
+    .filter((stop) => isRailStop(index, stop.id) && matchesStop(stop, needle))
     .slice(0, limit);
 }
 
@@ -363,8 +364,16 @@ export function nearestStops(
   lat: number,
   lon: number,
   limit: number,
+  kind?: "rail" | "bus",
 ): (Stop & { distanceM: number })[] {
   return index.stops
+    .filter((stop) => {
+      if (kind === undefined) return true;
+
+      const rail = isRailStop(index, stop.id);
+
+      return kind === "rail" ? rail : !rail;
+    })
     .map((stop) => ({
       ...stop,
       distanceM: Math.round(distanceMetres(lat, lon, stop.lat, stop.lon)),

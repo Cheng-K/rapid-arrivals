@@ -7,8 +7,9 @@ import { readZipEntries } from "../shared/gtfs/zip";
 import {
   buildIndex,
   distanceMetres,
-  isFareStop,
+  isRailStop,
   listRoutes,
+  nearestStops,
   routeDetail,
   searchFareStops,
   type GtfsIndex,
@@ -480,12 +481,12 @@ describe("route listing and detail", () => {
 
 describe("fare-supported stops", () => {
   test("treats rail stops as fare-supported and bus stops as not", () => {
-    expect(isFareStop(index, "BRT1")).toBe(true);
-    expect(isFareStop(index, "KG16")).toBe(true);
-    expect(isFareStop(index, "AG1")).toBe(true);
-    expect(isFareStop(index, "1005840")).toBe(false);
-    expect(isFareStop(index, "1005834")).toBe(false);
-    expect(isFareStop(index, "does-not-exist")).toBe(false);
+    expect(isRailStop(index, "BRT1")).toBe(true);
+    expect(isRailStop(index, "KG16")).toBe(true);
+    expect(isRailStop(index, "AG1")).toBe(true);
+    expect(isRailStop(index, "1005840")).toBe(false);
+    expect(isRailStop(index, "1005834")).toBe(false);
+    expect(isRailStop(index, "does-not-exist")).toBe(false);
   });
 
   test("filters before slicing so bus matches cannot crowd out rail stops", () => {
@@ -514,7 +515,23 @@ describe("fare-supported stops", () => {
     const stops = searchFareStops(index, "", 1000);
 
     expect(stops).toHaveLength(187);
-    expect(stops.every((stop) => isFareStop(index, stop.id))).toBe(true);
+    expect(stops.every((stop) => isRailStop(index, stop.id))).toBe(true);
+  });
+});
+
+describe("nearestStops", () => {
+  test("filters rail stops before applying limit", () => {
+    const [nearest] = nearestStops(index, 3.082856, 101.612238, 1, "rail");
+
+    expect(nearest?.id).not.toBe("1005840");
+    expect(isRailStop(index, nearest!.id)).toBe(true);
+  });
+
+  test("filters bus stops before applying limit", () => {
+    const stops = nearestStops(index, 3.082856, 101.612238, 50, "bus");
+
+    expect(stops).toHaveLength(50);
+    expect(stops.every((stop) => !isRailStop(index, stop.id))).toBe(true);
   });
 });
 

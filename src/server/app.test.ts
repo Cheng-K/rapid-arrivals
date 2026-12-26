@@ -185,6 +185,53 @@ describe("GET /api/stops", () => {
       "SUNWAY LINE",
     ]);
   });
+
+  test("nearest rail finds a rail stop even when the closest stops are bus", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?lat=3.082856&lon=101.612238&limit=1&kind=rail",
+    );
+
+    expect(body.stops).toHaveLength(1);
+    expect(body.stops[0]?.routes?.every((route) => route.mode !== "bus")).toBe(
+      true,
+    );
+  });
+
+  test("nearest bus never returns a rail stop", async () => {
+    const body = await json<{ stops: StopSummary[] }>(
+      "/api/stops?lat=3.082856&lon=101.612238&limit=50&kind=bus",
+    );
+
+    expect(body.stops.length).toBeGreaterThan(0);
+    expect(
+      body.stops.every((stop) =>
+        stop.routes?.every((route) => route.mode === "bus"),
+      ),
+    ).toBe(true);
+  });
+
+  test("rejects an unknown kind with lat and lon", async () => {
+    const response = await get(
+      "/api/stops?lat=3.082856&lon=101.612238&kind=tram",
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "unknown kind" });
+  });
+
+  test("rejects kind without coordinates", async () => {
+    for (const path of [
+      "/api/stops?kind=rail",
+      "/api/stops?q=setia%20jaya&kind=rail",
+    ]) {
+      const response = await get(path);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "kind requires lat and lon",
+      });
+    }
+  });
 });
 
 describe("GET /api/stops/:id", () => {

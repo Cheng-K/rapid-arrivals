@@ -59,6 +59,12 @@ export function blockColors(
   return { background: INK, color: PAPER };
 }
 
+export function formatDistance(distanceM: number): string {
+  return distanceM < 1000
+    ? `${Math.round(distanceM)} m`
+    : `${(distanceM / 1000).toFixed(1)} km`;
+}
+
 export function formatHeadway(headwaySec: number): string {
   return headwaySec >= 60
     ? `${Math.round(headwaySec / 60)} min`

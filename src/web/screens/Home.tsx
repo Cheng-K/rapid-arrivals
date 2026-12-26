@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { FavouriteButton } from "../components/FavouriteButton.tsx";
+import { NearestStations } from "../components/NearestStations.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { StopCard } from "../components/StopCard.tsx";
 import { StopRoutes } from "../components/StopRoutes.tsx";
@@ -65,6 +66,8 @@ export function Home() {
           </button>
         )}
       </div>
+
+      {!searching && <NearestStations />}
 
       {searching ? (
         query.isPending ? (
